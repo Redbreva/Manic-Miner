@@ -1,0 +1,1195 @@
+"""Core Manic Miner game engine, translated from Original_Source/ManicMiner.asm."""
+
+from __future__ import annotations
+
+from enum import Enum, auto
+import pygame
+
+import data
+from audio import SpectrumAudio
+from spectrum import (
+    SpectrumDisplay,
+    attr_addr_to_rc,
+    screen_buf_addr_to_rc,
+    screen_offset,
+)
+
+# Left-right movement state transition table (WillyNotMoving0..WillyMovingBoth3)
+# Index = (move_bits << 2) | current_flags
+# move_bits: 0=none, 1=left, 2=right, 3=both
+# flags: bit 0 = facing (0=right, 1=left), bit 1 = moving (0=no, 1=yes)
+_DIR_MOV_TABLE = [
+    0, 1, 0, 1,  # no input
+    1, 3, 1, 3,  # moving left
+    2, 0, 2, 0,  # moving right
+    0, 1, 2, 3,  # both
+]
+
+# 6031769 cheat code key sequence: digits '6', '0', '3', '1', '7', '6', '9'
+_CHEAT_DIGITS = [pygame.K_6, pygame.K_0, pygame.K_3, pygame.K_1, pygame.K_7, pygame.K_6, pygame.K_9]
+
+
+class GameState(Enum):
+    TITLE_TUNE = auto()
+    TITLE_BANNER = auto()
+    PLAYING = auto()
+    PAUSED = auto()
+    DYING = auto()
+    CAVERN_COMPLETE_FANFARE = auto()
+    CAVERN_COMPLETE_CYCLE = auto()
+    CAVERN_COMPLETE_AIR = auto()
+    GAME_OVER_BOOT = auto()
+    GAME_OVER_GLISTEN = auto()
+
+
+class ManicMinerGame:
+    """Faithful Python implementation of ZX Spectrum Manic Miner."""
+
+    def __init__(self, display: SpectrumDisplay, audio: SpectrumAudio) -> None:
+        self.display = display
+        self.audio = audio
+
+        self.state = GameState.TITLE_TUNE
+        self.high_score = 0
+        self.score = 0
+        self.lives = 2
+        self.cavern_idx = 0
+        self.demo_mode = 0
+        self.music_enabled = True
+        self.music_note_idx = 0
+        self.screen_flash_counter = 0
+        self.cheat_progress = 0
+        self.cheat_active = False
+
+        # Title screen state
+        self.tune_idx = 0
+        self.tune_timer = 0.0
+        self.active_piano_keys: list[int] = []
+        self.banner_idx = 0
+        self.banner_timer = 0.0
+
+        # Cavern buffers (mirroring $5C00-$5DFF and $6000-$7FFF)
+        self.empty_attr = bytearray(512)
+        self.empty_screen = bytearray(4096)
+        self.attr_buf = bytearray(512)
+        self.screen_buf = bytearray(4096)
+
+        # Current cavern state
+        self.cavern_name = ""
+        self.tile_attrs = [0] * 8  # bg, floor, crumble, wall, conveyor, nasty1, nasty2, extra
+        self.tile_pixels = [b"\x00" * 8] * 8
+        self.extra_tile_pixels = b"\x00" * 8
+
+        self.willy_y2 = 0
+        self.willy_frame = 0
+        self.willy_flags = 0
+        self.airborne = 0
+        self.willy_attr_off = 0  # offset 0..511 in attr_buf
+        self.jump_counter = 0
+
+        self.conveyor_dir = 0
+        self.conveyor_row = 0
+        self.conveyor_col = 0
+        self.conveyor_len = 0
+
+        self.border_color = 0
+        self.attr_last_item = 0
+        self.items: list[list[int]] = []  # [attr, attr_off, row, col]
+        self.item_graphic = b"\x00" * 8
+
+        self.portal_attr = 0
+        self.portal_graphic = b"\x00" * 32
+        self.portal_attr_off = 0
+        self.portal_col = 0
+        self.portal_y = 0
+
+        self.remaining_air = 63
+        self.game_clock = 0
+
+        self.h_guardians: list[list[int]] = []  # [attr_speed, attr_off, frame, left_col, right_col]
+        self.eugene_or_kong_status = 0
+        self.multi_use_coord = 0
+        self.v_guardians: list[list[int]] = []  # [attr, frame, y_px, col, dy, min_y, max_y]
+        self.eugene_sprite = b"\x00" * 32
+        self.guardian_graphics = b"\x00" * 256
+
+        # Kong Beast switch & wall state
+        self.left_switch_flipped = False
+        self.right_switch_flipped = False
+        self.wall_open_rows = 8  # counts down from 8 to 0
+
+        # Sequence timers/counters
+        self.seq_counter = 0
+        self.seq_timer = 0.0
+        self.game_tick_accum = 0.0
+        self.game_tick_interval = 1.0 / 18.0  # ~18 Hz authentic Spectrum speed
+
+        # Edge-triggered key tracking
+        self._prev_music_toggle = False
+        self._prev_pause_toggle = False
+        self._prev_cheat_keys: set[int] = set()
+
+        self.enter_title_screen()
+
+    # ------------------------------------------------------------------
+    # State Transitions
+    # ------------------------------------------------------------------
+
+    def enter_title_screen(self) -> None:
+        self.state = GameState.TITLE_TUNE
+        self.cavern_idx = 0
+        self.demo_mode = 0
+        self.music_note_idx = 0
+        self.screen_flash_counter = 0
+        self.lives = 2
+        self.cheat_progress = 0
+        self.cheat_active = False
+
+        self.display.clear(0)
+        self.display.pixels[0:4096] = data.TITLE_SCREEN_TOP
+        self.display.draw_sprite(self.display.pixels, 29, 72, data.WILLY_SPRITES[1], False)
+        # Top third attributes come from The Final Barrier's layout
+        self.display.attrs[0:256] = data.CAVERNS[19][0:256]
+        self.display.attrs[256:768] = data.BOTTOM_ATTRIBUTES
+        self.display.border_color = 0
+
+        self.tune_idx = 0
+        self.tune_timer = 0.0
+        self.active_piano_keys = []
+        self.banner_idx = 0
+        self.banner_timer = 0.0
+
+    def start_new_game(self, demo: bool = False) -> None:
+        self.score = 0
+        self.lives = 2
+        self.cavern_idx = 0
+        self.demo_mode = 64 if demo else 0
+        self.cheat_progress = 0
+        self.cheat_active = False
+        self.load_cavern(self.cavern_idx)
+        self.state = GameState.PLAYING
+
+    def load_cavern(self, idx: int) -> None:
+        self.cavern_idx = idx % 20
+        raw = data.CAVERNS[self.cavern_idx]
+
+        self.empty_attr[:] = raw[0x000:0x200]
+        self.cavern_name = raw[0x200:0x220].decode("ascii", errors="replace")
+
+        self.tile_attrs = []
+        self.tile_pixels = []
+        for t in range(8):
+            base = 0x220 + t * 9
+            self.tile_attrs.append(raw[base])
+            self.tile_pixels.append(raw[base + 1 : base + 9])
+        self.extra_tile_pixels = self.tile_pixels[7]
+
+        self.willy_y2 = raw[0x268]
+        self.willy_frame = raw[0x269]
+        self.willy_flags = raw[0x26A]
+        self.airborne = raw[0x26B]
+        willy_attr_addr = raw[0x26C] | (raw[0x26D] << 8)
+        self.willy_attr_off = (willy_attr_addr - 0x5C00) & 0x1FF
+        self.jump_counter = raw[0x26E]
+
+        self.conveyor_dir = raw[0x26F]
+        conv_addr = raw[0x270] | (raw[0x271] << 8)
+        self.conveyor_row, self.conveyor_col = screen_buf_addr_to_rc(conv_addr)
+        self.conveyor_len = raw[0x272]
+
+        self.border_color = raw[0x273]
+        self.attr_last_item = raw[0x274]
+
+        self.items = []
+        for i in range(5):
+            off = 0x275 + i * 5
+            i_attr = raw[off]
+            if i_attr == 0xFF:
+                break
+            i_addr = raw[off + 1] | (raw[off + 2] << 8)
+            i_off = (i_addr - 0x5C00) & 0x1FF
+            r, c = attr_addr_to_rc(i_addr)
+            self.items.append([i_attr, i_off, r, c])
+
+        self.portal_attr = raw[0x28F]
+        self.portal_graphic = raw[0x290:0x2B0]
+        p_attr_addr = raw[0x2B0] | (raw[0x2B1] << 8)
+        self.portal_attr_off = (p_attr_addr - 0x5C00) & 0x1FF
+        p_scr_addr = raw[0x2B2] | (raw[0x2B3] << 8)
+        p_row, self.portal_col = screen_buf_addr_to_rc(p_scr_addr)
+        self.portal_y = p_row * 8
+
+        self.item_graphic = raw[0x2B4:0x2BC]
+        self.remaining_air = raw[0x2BC]
+        self.game_clock = raw[0x2BD]
+
+        self.h_guardians = []
+        for i in range(4):
+            off = 0x2BE + i * 7
+            g_attr = raw[off]
+            if g_attr == 0xFF:
+                break
+            g_attr_addr = raw[off + 1] | (raw[off + 2] << 8)
+            g_off = (g_attr_addr - 0x5C00) & 0x1FF
+            g_frame = raw[off + 4]
+            left_col = raw[off + 5] & 0x1F
+            right_col = raw[off + 6] & 0x1F
+            self.h_guardians.append([g_attr, g_off, g_frame, left_col, right_col])
+
+        self.eugene_or_kong_status = raw[0x2DB]
+        self.multi_use_coord = raw[0x2DC]
+
+        self.v_guardians = []
+        for i in range(4):
+            off = 0x2DD + i * 7
+            v_attr = raw[off]
+            if v_attr == 0xFF:
+                break
+            self.v_guardians.append([
+                v_attr,
+                raw[off + 1],
+                raw[off + 2],
+                raw[off + 3],
+                raw[off + 4] if raw[off + 4] < 128 else raw[off + 4] - 256,
+                raw[off + 5],
+                raw[off + 6],
+            ])
+        self.eugene_sprite = raw[0x2E0:0x300]
+        self.guardian_graphics = raw[0x300:0x400]
+
+        self.left_switch_flipped = False
+        self.right_switch_flipped = False
+        self.wall_open_rows = 8
+
+        # Build empty_screen from empty_attr
+        self._build_empty_screen()
+
+        # Draw bottom HUD
+        self.display.clear_bottom_third()
+        self.display.attrs[512:768] = data.BOTTOM_ATTRIBUTES[256:512]
+        self.display.print_message(0, 16, self.cavern_name)
+        self.display.print_message(0, 17, "AIR")
+        self._draw_full_air_bar()
+        self.display.print_message(0, 19, "High Score 000000   Score 000000")
+        self._draw_scores()
+        self.display.border_color = self.border_color
+
+        if self.demo_mode:
+            self.demo_mode = 64
+
+    def _build_empty_screen(self) -> None:
+        self.empty_screen[:] = b"\x00" * 4096
+        for idx in range(512):
+            attr = self.empty_attr[idx]
+            tile_pix = self.tile_pixels[0]
+            for t_attr, t_pix in zip(self.tile_attrs, self.tile_pixels):
+                if t_attr == attr:
+                    tile_pix = t_pix
+                    break
+            row = idx >> 5
+            col = idx & 31
+            base_y = row * 8
+            for py in range(8):
+                self.empty_screen[screen_offset(col, base_y + py)] = tile_pix[py]
+
+        if self.cavern_idx == 19:
+            self.empty_screen[0:2048] = data.TITLE_SCREEN_TOP[0:2048]
+
+    def _draw_full_air_bar(self) -> None:
+        bar_len = max(0, self.remaining_air - 0x24)
+        for py in range(138, 142):
+            for col in range(4, 4 + bar_len):
+                self.display.pixels[screen_offset(col, py)] = 0xFF
+
+    def _draw_scores(self) -> None:
+        self.display.print_message(11, 19, f"{self.high_score:06d}")
+        self.display.print_message(26, 19, f"{self.score:06d}")
+
+    def add_score(self, points: int) -> None:
+        old_10k = self.score // 10000
+        self.score = (self.score + points) % 1000000
+        new_10k = self.score // 10000
+        if new_10k > old_10k:
+            self.screen_flash_counter = 8
+            self.lives = min(255, self.lives + (new_10k - old_10k))
+
+    # ------------------------------------------------------------------
+    # Update Loop
+    # ------------------------------------------------------------------
+
+    def update(self, dt: float, keys: pygame.key.ScancodeWrapper, events: list[pygame.event.Event]) -> None:
+        self.display.tick_flash()
+
+        if self.state == GameState.TITLE_TUNE:
+            self._update_title_tune(dt, keys)
+        elif self.state == GameState.TITLE_BANNER:
+            self._update_title_banner(dt, keys)
+        elif self.state == GameState.PLAYING:
+            self._update_playing(dt, keys, events)
+        elif self.state == GameState.PAUSED:
+            self._update_paused(keys)
+        elif self.state == GameState.DYING:
+            self._update_dying(dt)
+        elif self.state == GameState.CAVERN_COMPLETE_FANFARE:
+            self._update_complete_fanfare(dt)
+        elif self.state == GameState.CAVERN_COMPLETE_CYCLE:
+            self._update_complete_cycle(dt)
+        elif self.state == GameState.CAVERN_COMPLETE_AIR:
+            self._update_complete_air(dt)
+        elif self.state == GameState.GAME_OVER_BOOT:
+            self._update_game_over_boot(dt)
+        elif self.state == GameState.GAME_OVER_GLISTEN:
+            self._update_game_over_glisten(dt)
+
+    def _enter_or_space(self, keys: pygame.key.ScancodeWrapper) -> bool:
+        return bool(keys[pygame.K_RETURN] or keys[pygame.K_KP_ENTER] or keys[pygame.K_SPACE])
+
+    def _update_title_tune(self, dt: float, keys: pygame.key.ScancodeWrapper) -> None:
+        if self._enter_or_space(keys):
+            self.start_new_game(demo=False)
+            return
+
+        self.tune_timer -= dt
+        while self.tune_timer <= 0.0:
+            # Restore previous piano keys to white paper (56)
+            for k in self.active_piano_keys:
+                self.display.attrs[0x1E0 + k] = 56
+            self.active_piano_keys.clear()
+
+            if self.tune_idx >= len(data.TITLE_SCREEN_TUNE):
+                self.state = GameState.TITLE_BANNER
+                self.banner_idx = 0
+                self.banner_timer = 0.0
+                return
+
+            c_dur, d_val, e_val = data.TITLE_SCREEN_TUNE[self.tune_idx]
+            self.tune_idx += 1
+
+            k1 = 31 - (((d_val - 8) & 0xFF) >> 3)
+            k2 = 31 - (((e_val - 8) & 0xFF) >> 3)
+            if 0 <= k1 < 32:
+                self.display.attrs[0x1E0 + k1] = 80  # Bright Red paper
+                self.active_piano_keys.append(k1)
+            if 0 <= k2 < 32:
+                self.display.attrs[0x1E0 + k2] = 40  # Cyan paper
+                self.active_piano_keys.append(k2)
+
+            self.tune_timer += self.audio.play_title_note(c_dur, d_val, e_val)
+
+    def _update_title_banner(self, dt: float, keys: pygame.key.ScancodeWrapper) -> None:
+        if self._enter_or_space(keys):
+            self.start_new_game(demo=False)
+            return
+
+        self.banner_timer -= dt
+        if self.banner_timer <= 0.0:
+            self.banner_timer = 0.1
+            msg = data.TITLE_SCREEN_BANNER[self.banner_idx : self.banner_idx + 32]
+            self.display.print_message(0, 19, msg)
+            frame = (self.banner_idx & 0x06) >> 1
+            self.display.draw_sprite(self.display.pixels, 29, 72, data.WILLY_SPRITES[frame], False)
+            self.banner_idx += 1
+            if self.banner_idx >= 224:
+                self.start_new_game(demo=True)
+
+    def _update_paused(self, keys: pygame.key.ScancodeWrapper) -> None:
+        # Resume on any non-pause key (or P again on edge)
+        p_down = bool(keys[pygame.K_p])
+        if p_down and not self._prev_pause_toggle:
+            self._prev_pause_toggle = True
+            self.state = GameState.PLAYING
+            return
+        self._prev_pause_toggle = p_down
+
+        for k in (
+            pygame.K_LEFT, pygame.K_RIGHT, pygame.K_UP, pygame.K_SPACE,
+            pygame.K_q, pygame.K_w, pygame.K_e, pygame.K_r, pygame.K_t,
+            pygame.K_y, pygame.K_u, pygame.K_i, pygame.K_o, pygame.K_p,
+            pygame.K_RETURN, pygame.K_z, pygame.K_x, pygame.K_c, pygame.K_v,
+            pygame.K_b, pygame.K_n, pygame.K_m,
+        ):
+            if keys[k]:
+                self.state = GameState.PLAYING
+                return
+
+    def _update_playing(
+        self,
+        dt: float,
+        keys: pygame.key.ScancodeWrapper,
+        events: list[pygame.event.Event],
+    ) -> None:
+        # Demo mode: any key exits to title screen
+        if self.demo_mode:
+            for ev in events:
+                if ev.type == pygame.KEYDOWN:
+                    self.enter_title_screen()
+                    return
+
+        # Quit: Shift+Space or Esc
+        if keys[pygame.K_ESCAPE] or (
+            (keys[pygame.K_LSHIFT] or keys[pygame.K_RSHIFT]) and keys[pygame.K_SPACE]
+        ):
+            self.enter_title_screen()
+            return
+
+        # Music toggle: M or H/J/K/L/Enter (edge triggered)
+        m_down = bool(
+            keys[pygame.K_m]
+            or keys[pygame.K_h]
+            or keys[pygame.K_j]
+            or keys[pygame.K_k]
+            or keys[pygame.K_l]
+            or keys[pygame.K_RETURN]
+        )
+        if m_down and not self._prev_music_toggle:
+            self.music_enabled = not self.music_enabled
+        self._prev_music_toggle = m_down
+
+        # Pause: P or A/S/D/F/G (edge triggered)
+        p_down = bool(
+            keys[pygame.K_p]
+            or keys[pygame.K_a]
+            or keys[pygame.K_s]
+            or keys[pygame.K_d]
+            or keys[pygame.K_f]
+            or keys[pygame.K_g]
+        )
+        if p_down and not self._prev_pause_toggle:
+            self._prev_pause_toggle = True
+            self.state = GameState.PAUSED
+            return
+        self._prev_pause_toggle = p_down
+
+        # 6031769 cheat & teleport
+        self._check_cheat_and_teleport(keys, events)
+
+        self.game_tick_accum += dt
+        if self.game_tick_accum < self.game_tick_interval:
+            return
+        self.game_tick_accum -= self.game_tick_interval
+
+        self._step_game_frame(keys)
+
+    def _check_cheat_and_teleport(
+        self,
+        keys: pygame.key.ScancodeWrapper,
+        events: list[pygame.event.Event],
+    ) -> None:
+        if self.cheat_active:
+            if keys[pygame.K_6]:
+                bits = 0
+                if keys[pygame.K_1]:
+                    bits |= 1
+                if keys[pygame.K_2]:
+                    bits |= 2
+                if keys[pygame.K_3]:
+                    bits |= 4
+                if keys[pygame.K_4]:
+                    bits |= 8
+                if keys[pygame.K_5]:
+                    bits |= 16
+                if 0 < bits < 20 or (bits == 0 and any(keys[k] for k in (pygame.K_1, pygame.K_2, pygame.K_3, pygame.K_4, pygame.K_5))):
+                    if bits < 20:
+                        self.load_cavern(bits)
+                        return
+        else:
+            for ev in events:
+                if ev.type == pygame.KEYDOWN and pygame.K_0 <= ev.key <= pygame.K_9:
+                    if ev.key == _CHEAT_DIGITS[self.cheat_progress]:
+                        self.cheat_progress += 1
+                        if self.cheat_progress == len(_CHEAT_DIGITS):
+                            self.cheat_active = True
+                    else:
+                        self.cheat_progress = 1 if ev.key == _CHEAT_DIGITS[0] else 0
+
+    def _step_game_frame(self, keys: pygame.key.ScancodeWrapper) -> None:
+        # Draw remaining lives at bottom (row 21)
+        self.display.pixels[screen_offset(0, 168) : screen_offset(0, 168) + 32] = b"\x00" * 32
+        for py in range(168, 184):
+            off = screen_offset(0, py)
+            self.display.pixels[off : off + 32] = b"\x00" * 32
+
+        life_frame = (self.music_note_idx >> 1) & 0x03
+        col = 0
+        for _ in range(min(self.lives, 14)):
+            self.display.draw_sprite(self.display.pixels, col, 168, data.WILLY_SPRITES[life_frame], False)
+            col += 2
+        if self.cheat_active and col <= 30:
+            self.display.draw_sprite(self.display.pixels, col, 168, data.BOOT_SPRITE, False)
+
+        # Prepare working buffers
+        self.attr_buf[:] = self.empty_attr
+        self.screen_buf[:] = self.empty_screen
+
+        self._move_horz_guardians()
+
+        willy_died = False
+        if not self.demo_mode:
+            if self._move_willy(keys):
+                willy_died = True
+            elif self._check_set_willy_attrs():
+                willy_died = True
+            else:
+                self._draw_willy()
+
+        if not willy_died and self._draw_horz_guardians():
+            willy_died = True
+
+        if not willy_died:
+            self._move_conveyor()
+            self._draw_collect_items()
+
+            if self.cavern_idx == 4:
+                if self._move_draw_eugene():
+                    willy_died = True
+            if not willy_died and self.cavern_idx == 13:
+                if self._move_draw_skylabs():
+                    willy_died = True
+            elif not willy_died and self.cavern_idx >= 8:
+                if self._move_draw_vertical_guardians():
+                    willy_died = True
+
+            if not willy_died and self.cavern_idx in (7, 11):
+                if self._move_draw_kong_beast():
+                    willy_died = True
+
+            if not willy_died and self.cavern_idx == 18:
+                self._move_draw_light_beam()
+
+        if not willy_died:
+            if self._draw_portal():
+                return  # Entered portal -> cavern complete!
+
+        # Copy screen_buf & attr_buf to display
+        self.display.pixels[0:4096] = self.screen_buf
+        if self.screen_flash_counter > 0:
+            self.screen_flash_counter -= 1
+            flash_attr = (self.screen_flash_counter & 0x07) << 3
+            self.attr_buf[:] = bytes([flash_attr]) * 512
+        self.display.attrs[0:512] = self.attr_buf
+        self._draw_scores()
+
+        # Air supply
+        if not self._decrease_air():
+            willy_died = True
+
+        if willy_died:
+            if self.demo_mode:
+                self._start_next_cavern()
+            else:
+                self.state = GameState.DYING
+                self.seq_counter = 71
+                self.seq_timer = 0.0
+            return
+
+        # In-game music
+        if self.music_enabled:
+            self.music_note_idx = (self.music_note_idx + 1) & 0xFF
+            note = data.IN_GAME_TUNE[(self.music_note_idx & 126) >> 1]
+            self.audio.play_ingame_note(note)
+
+        if self.demo_mode:
+            self.demo_mode -= 1
+            if self.demo_mode == 0:
+                self._start_next_cavern()
+
+    # ------------------------------------------------------------------
+    # Willy Physics & Drawing
+    # ------------------------------------------------------------------
+
+    def _update_willy_attr_off(self) -> None:
+        row = (self.willy_y2 >> 4) & 0x0F
+        col = self.willy_attr_off & 0x1F
+        self.willy_attr_off = (row << 5) | col
+
+    def _move_willy(self, keys: pygame.key.ScancodeWrapper) -> bool:
+        """Move Willy. Returns True if Willy died (fell too far)."""
+        wall_attr = self.tile_attrs[3]
+        crumble_attr = self.tile_attrs[2]
+        nasty1_attr = self.tile_attrs[5]
+        nasty2_attr = self.tile_attrs[6]
+        bg_attr = self.tile_attrs[0]
+        conv_attr = self.tile_attrs[4]
+
+        if self.airborne == 1:
+            # Jumping
+            delta = (self.jump_counter & 0xFE) - 8
+            self.willy_y2 = (self.willy_y2 + delta) & 0xFF
+            self._update_willy_attr_off()
+
+            if (
+                self.empty_attr[self.willy_attr_off] == wall_attr
+                or self.empty_attr[(self.willy_attr_off + 1) & 0x1FF] == wall_attr
+            ):
+                # Hit head on wall
+                self.willy_y2 = (self.willy_y2 + 16) & 0xF0
+                self._update_willy_attr_off()
+                self.airborne = 2
+                self.willy_flags &= ~0x02
+                return False
+
+            self.jump_counter += 1
+            d_val = (1 + abs(self.jump_counter - 8)) << 3
+            self.audio.play_jump_fall_step(d_val)
+
+            if self.jump_counter == 18:
+                self.airborne = 6
+                return False
+            if self.jump_counter not in (13, 16):
+                return self._move_willy_horizontal_only()
+
+        # Check floor below Willy if aligned on cell row
+        if (self.willy_y2 & 15) == 0:
+            below_left = (self.willy_attr_off + 64) & 0x1FF
+            below_right = (below_left + 1) & 0x1FF
+
+            if self.empty_attr[below_left] == crumble_attr:
+                self._animate_crumbling_floor(below_left)
+            left_nasty = self.empty_attr[below_left] in (nasty1_attr, nasty2_attr)
+
+            if not left_nasty:
+                if self.empty_attr[below_right] == crumble_attr:
+                    self._animate_crumbling_floor(below_right)
+                right_nasty = self.empty_attr[below_right] in (nasty1_attr, nasty2_attr)
+
+                if not right_nasty:
+                    if self.empty_attr[below_right] != bg_attr or self.empty_attr[below_left] != bg_attr:
+                        # Standing on solid floor/wall/conveyor/crumble
+                        if self.airborne >= 12:
+                            return True
+                        self.airborne = 0
+                        return self._handle_ground_controls(keys, below_left, below_right, conv_attr, wall_attr)
+
+        if self.airborne == 1:
+            return self._move_willy_horizontal_only()
+
+        # Falling
+        self.willy_flags &= ~0x02
+        if self.airborne == 0:
+            self.airborne = 2
+            return False
+
+        self.airborne += 1
+        self.audio.play_jump_fall_step((self.airborne << 4) & 0xFF)
+        self.willy_y2 = (self.willy_y2 + 8) & 0xFF
+        self._update_willy_attr_off()
+        return False
+
+    def _animate_crumbling_floor(self, attr_off: int) -> None:
+        row = attr_off >> 5
+        col = attr_off & 31
+        base_y = row * 8
+        for py in range(7, 0, -1):
+            self.empty_screen[screen_offset(col, base_y + py)] = self.empty_screen[
+                screen_offset(col, base_y + py - 1)
+            ]
+        self.empty_screen[screen_offset(col, base_y)] = 0
+        if self.empty_screen[screen_offset(col, base_y + 7)] == 0:
+            self.empty_attr[attr_off] = self.tile_attrs[0]
+
+    def _handle_ground_controls(
+        self,
+        keys: pygame.key.ScancodeWrapper,
+        below_left: int,
+        below_right: int,
+        conv_attr: int,
+        wall_attr: int,
+    ) -> bool:
+        move_left = bool(
+            keys[pygame.K_LEFT]
+            or keys[pygame.K_q]
+            or keys[pygame.K_e]
+            or keys[pygame.K_t]
+            or keys[pygame.K_u]
+            or keys[pygame.K_o]
+            or keys[pygame.K_5]
+        )
+        move_right = bool(
+            keys[pygame.K_RIGHT]
+            or keys[pygame.K_w]
+            or keys[pygame.K_r]
+            or keys[pygame.K_y]
+            or keys[pygame.K_i]
+            or keys[pygame.K_p]
+            or keys[pygame.K_8]
+        )
+
+        # Conveyor overrides / adds to movement
+        if self.empty_attr[below_left] == conv_attr or self.empty_attr[below_right] == conv_attr:
+            if self.conveyor_dir == 0:
+                move_left = True
+            else:
+                move_right = True
+
+        move_bits = (1 if move_left else 0) | (2 if move_right else 0)
+        self.willy_flags = _DIR_MOV_TABLE[(move_bits << 2) | (self.willy_flags & 3)]
+
+        jump = bool(
+            keys[pygame.K_SPACE]
+            or keys[pygame.K_UP]
+            or keys[pygame.K_z]
+            or keys[pygame.K_x]
+            or keys[pygame.K_c]
+            or keys[pygame.K_v]
+            or keys[pygame.K_b]
+            or keys[pygame.K_n]
+            or keys[pygame.K_m]
+            or keys[pygame.K_0]
+            or keys[pygame.K_7]
+            or keys[pygame.K_LSHIFT]
+            or keys[pygame.K_RSHIFT]
+        )
+        if jump:
+            self.jump_counter = 0
+            self.airborne = 1
+
+        return self._move_willy_horizontal_only()
+
+    def _move_willy_horizontal_only(self) -> bool:
+        if (self.willy_flags & 0x02) == 0:
+            return False
+        wall_attr = self.tile_attrs[3]
+        if (self.willy_flags & 0x01) != 0:
+            # Moving left
+            if self.willy_frame > 0:
+                self.willy_frame -= 1
+            else:
+                off = self.willy_attr_off
+                if self.empty_attr[(off + 31) & 0x1FF] == wall_attr:
+                    return False
+                if (self.willy_y2 & 0x0F) != 0 and self.empty_attr[(off + 63) & 0x1FF] == wall_attr:
+                    return False
+                if self.empty_attr[(off - 1) & 0x1FF] == wall_attr:
+                    return False
+                self.willy_attr_off = (off - 1) & 0x1FF
+                self.willy_frame = 3
+        else:
+            # Moving right
+            if self.willy_frame < 3:
+                self.willy_frame += 1
+            else:
+                off = self.willy_attr_off
+                if self.empty_attr[(off + 34) & 0x1FF] == wall_attr:
+                    return False
+                if (self.willy_y2 & 0x0F) != 0 and self.empty_attr[(off + 66) & 0x1FF] == wall_attr:
+                    return False
+                if self.empty_attr[(off + 2) & 0x1FF] == wall_attr:
+                    return False
+                self.willy_attr_off = (off + 1) & 0x1FF
+                self.willy_frame = 0
+        return False
+
+    def _check_set_willy_attrs(self) -> bool:
+        bg_attr = self.tile_attrs[0]
+        nasty1_attr = self.tile_attrs[5]
+        nasty2_attr = self.tile_attrs[6]
+        off = self.willy_attr_off
+        cells = [
+            (off, 15),
+            ((off + 1) & 0x1FF, 15),
+            ((off + 32) & 0x1FF, 15),
+            ((off + 33) & 0x1FF, 15),
+            ((off + 64) & 0x1FF, self.willy_y2),
+            ((off + 65) & 0x1FF, self.willy_y2),
+        ]
+        for c_off, c_flag in cells:
+            cur = self.attr_buf[c_off]
+            if cur == bg_attr and (c_flag & 0x0F) != 0:
+                self.attr_buf[c_off] = bg_attr | 0x07
+            if cur in (nasty1_attr, nasty2_attr):
+                return True
+        return False
+
+    def _draw_willy(self) -> None:
+        sprite_idx = (4 if (self.willy_flags & 1) else 0) + (self.willy_frame & 3)
+        col = self.willy_attr_off & 0x1F
+        y_px = (self.willy_y2 >> 1) & 0x7F
+        self.display.draw_sprite(self.screen_buf, col, y_px, data.WILLY_SPRITES[sprite_idx], True)
+
+    # ------------------------------------------------------------------
+    # Guardians, Conveyors, Items, Portal
+    # ------------------------------------------------------------------
+
+    def _move_horz_guardians(self) -> None:
+        clock_slow = (self.game_clock & 0x04) != 0
+        for g in self.h_guardians:
+            attr_speed = g[0]
+            if attr_speed == 0:
+                continue
+            if (attr_speed & 0x80) != 0 and clock_slow:
+                continue
+            frame = g[2]
+            col = g[1] & 0x1F
+            row_base = g[1] & 0x1E0
+            if frame == 3:
+                if col == g[4]:
+                    g[2] = 7
+                else:
+                    g[2] = 0
+                    g[1] = row_base | ((col + 1) & 0x1F)
+            elif frame == 4:
+                if col == g[3]:
+                    g[2] = 0
+                else:
+                    g[2] = 7
+                    g[1] = row_base | ((col - 1) & 0x1F)
+            elif frame > 4:
+                g[2] = frame - 1
+            else:
+                g[2] = frame + 1
+
+    def _draw_horz_guardians(self) -> bool:
+        use_frames_4_7 = self.cavern_idx not in (0, 1, 2, 3, 4, 5, 6, 9, 15)
+        for g in self.h_guardians:
+            attr_speed = g[0]
+            if attr_speed == 0:
+                continue
+            attr = attr_speed & 0x7F
+            off = g[1]
+            self.attr_buf[off] = attr
+            self.attr_buf[(off + 1) & 0x1FF] = attr
+            self.attr_buf[(off + 32) & 0x1FF] = attr
+            self.attr_buf[(off + 33) & 0x1FF] = attr
+
+            frame = g[2] | (4 if use_frames_4_7 else 0)
+            sprite = self.guardian_graphics[frame * 32 : (frame + 1) * 32]
+            col = off & 0x1F
+            y_px = (off >> 5) * 8
+            if self.display.draw_sprite(self.screen_buf, col, y_px, sprite, True):
+                return True
+        return False
+
+    def _move_conveyor(self) -> None:
+        if self.conveyor_len == 0:
+            return
+        y0 = self.conveyor_row * 8
+        y2 = y0 + 2
+        b0 = self.empty_screen[screen_offset(self.conveyor_col, y0)]
+        b2 = self.empty_screen[screen_offset(self.conveyor_col, y2)]
+        if self.conveyor_dir == 0:
+            b0 = ((b0 << 2) | (b0 >> 6)) & 0xFF
+            b2 = ((b2 >> 2) | (b2 << 6)) & 0xFF
+        else:
+            b0 = ((b0 >> 2) | (b0 << 6)) & 0xFF
+            b2 = ((b2 << 2) | (b2 >> 6)) & 0xFF
+        for i in range(self.conveyor_len):
+            c = (self.conveyor_col + i) & 0x1F
+            self.empty_screen[screen_offset(c, y0)] = b0
+            self.empty_screen[screen_offset(c, y2)] = b2
+
+    def _draw_collect_items(self) -> None:
+        self.attr_last_item = 0
+        for item in self.items:
+            if item[0] == 0:
+                continue
+            off = item[1]
+            if (self.attr_buf[off] & 0x07) == 0x07:
+                self.add_score(100)
+                item[0] = 0
+                continue
+            new_attr = (item[0] & 0xF8) | 0x03
+            new_attr = (new_attr + (item[0] & 0x03)) & 0xFF
+            item[0] = new_attr
+            self.attr_buf[off] = new_attr
+            self.attr_last_item = new_attr
+            base_y = item[2] * 8
+            col = item[3]
+            for py in range(8):
+                self.screen_buf[screen_offset(col, base_y + py)] = self.item_graphic[py]
+
+        if self.attr_last_item == 0:
+            self.portal_attr |= 0x80
+
+    def _set_attr_multi(self, base_off: int, ink: int) -> None:
+        attr = (self.tile_attrs[0] & 0xF8) | (ink & 0x07)
+        for d in (0, 1, 32, 33, 64, 65):
+            self.attr_buf[(base_off + d) & 0x1FF] = attr
+
+    def _move_draw_eugene(self) -> bool:
+        if self.attr_last_item != 0 and self.eugene_or_kong_status != 0:
+            self.multi_use_coord -= 1
+            if self.multi_use_coord == 0:
+                self.eugene_or_kong_status ^= 1
+        else:
+            if self.multi_use_coord < 0x58:
+                self.multi_use_coord += 1
+            if self.multi_use_coord == 0x58:
+                self.eugene_or_kong_status ^= 1
+
+        y_px = self.multi_use_coord & 0x7F
+        if self.display.draw_sprite(self.screen_buf, 15, y_px, self.eugene_sprite, True):
+            return True
+
+        row = y_px >> 3
+        base_off = (row << 5) | 15
+        ink = 7 if self.attr_last_item != 0 else ((self.game_clock >> 2) & 0x07)
+        self._set_attr_multi(base_off, ink)
+        return False
+
+    def _move_draw_skylabs(self) -> bool:
+        for v in self.v_guardians:
+            if v[2] < v[6]:
+                v[2] += v[4]
+            else:
+                v[1] += 1
+                if v[1] == 8:
+                    v[2] = v[5]
+                    v[3] = (v[3] + 8) & 0x1F
+                    v[1] = 0
+            frame = v[1] & 0x07
+            sprite = self.guardian_graphics[frame * 32 : (frame + 1) * 32]
+            if self.display.draw_sprite(self.screen_buf, v[3], v[2], sprite, True):
+                return True
+            row = v[2] >> 3
+            self._set_attr_multi((row << 5) | v[3], v[0])
+        return False
+
+    def _move_draw_vertical_guardians(self) -> bool:
+        for v in self.v_guardians:
+            v[1] = (v[1] + 1) & 0x03
+            ny = v[2] + v[4]
+            if ny < v[5] or ny >= v[6]:
+                v[4] = -v[4]
+            else:
+                v[2] = ny
+            frame = v[1] & 0x03
+            sprite = self.guardian_graphics[frame * 32 : (frame + 1) * 32]
+            if self.display.draw_sprite(self.screen_buf, v[3], v[2] & 0x7F, sprite, True):
+                return True
+            row = (v[2] & 0x7F) >> 3
+            self._set_attr_multi((row << 5) | v[3], v[0])
+        return False
+
+    def _move_draw_kong_beast(self) -> bool:
+        # Left switch at (row=0, col=6 -> off=6)
+        if not self.left_switch_flipped and (self.willy_attr_off & 0x1FE) == 6:
+            self.left_switch_flipped = True
+            self._flip_switch_visual(6)
+
+        if self.eugene_or_kong_status == 2:
+            return False
+
+        if self.left_switch_flipped and self.wall_open_rows > 0:
+            self.wall_open_rows -= 1
+            py = self.wall_open_rows
+            self.empty_screen[screen_offset(17, 11 * 8 + py)] = 0
+            self.empty_screen[screen_offset(17, 12 * 8 + (7 - py))] = 0
+            if self.wall_open_rows == 0:
+                bg = self.tile_attrs[0]
+                self.empty_attr[11 * 32 + 17] = bg
+                self.empty_attr[12 * 32 + 17] = bg
+                if len(self.h_guardians) > 1:
+                    self.h_guardians[1][4] = 18
+
+        # Right switch at (row=0, col=18 -> off=18)
+        if not self.right_switch_flipped and (self.willy_attr_off & 0x1FE) == 18:
+            self.right_switch_flipped = True
+            self._flip_switch_visual(18)
+            self.multi_use_coord = 0
+            self.eugene_or_kong_status = 1
+            bg = self.tile_attrs[0]
+            self.empty_attr[2 * 32 + 15] = bg
+            self.empty_attr[2 * 32 + 16] = bg
+            for py in range(16, 24):
+                self.empty_screen[screen_offset(15, py)] = 0
+                self.empty_screen[screen_offset(16, py)] = 0
+
+        if self.eugene_or_kong_status == 0:
+            frame = 1 if (self.game_clock & 32) else 0
+            sprite = self.guardian_graphics[frame * 32 : (frame + 1) * 32]
+            if self.display.draw_sprite(self.screen_buf, 15, 0, sprite, True):
+                return True
+            for off in (15, 16, 47, 48):
+                self.attr_buf[off] = 0x44
+        else:
+            if self.multi_use_coord == 100:
+                self.eugene_or_kong_status = 2
+                return False
+            self.multi_use_coord += 4
+            self.audio.play_kong_fall_step(self.multi_use_coord)
+            frame = 2 + (1 if (self.game_clock & 32) else 0)
+            sprite = self.guardian_graphics[frame * 32 : (frame + 1) * 32]
+            self.display.draw_sprite(self.screen_buf, 15, self.multi_use_coord, sprite, False)
+            self.add_score(100)
+            row = self.multi_use_coord >> 3
+            self._set_attr_multi((row << 5) | 15, 6)
+        return False
+
+    def _flip_switch_visual(self, col: int) -> None:
+        self.empty_screen[screen_offset(col, 5)] = 0x08
+        self.empty_screen[screen_offset(col, 6)] = 0x06
+        self.empty_screen[screen_offset(col, 7)] = 0x06
+
+    def _move_draw_light_beam(self) -> None:
+        off = 23  # (row=0, col=23)
+        delta = 32
+        floor_attr = self.tile_attrs[1]
+        wall_attr = self.tile_attrs[3]
+        bg_attr = self.tile_attrs[0]
+        while 0 <= off < 512:
+            cur = self.attr_buf[off]
+            if cur in (floor_attr, wall_attr):
+                return
+            if cur == 0x27:  # Willy's white-on-green attribute
+                for _ in range(4):
+                    self._decrease_air()
+            elif cur != bg_attr:
+                delta = -1 if delta == 32 else 32
+            self.attr_buf[off] = 0x77
+            off += delta
+
+    def _draw_portal(self) -> bool:
+        if self.willy_attr_off == self.portal_attr_off and (self.portal_attr & 0x80) != 0:
+            self._start_next_cavern()
+            return True
+
+        off = self.portal_attr_off
+        self.attr_buf[off] = self.portal_attr
+        self.attr_buf[(off + 1) & 0x1FF] = self.portal_attr
+        self.attr_buf[(off + 32) & 0x1FF] = self.portal_attr
+        self.attr_buf[(off + 33) & 0x1FF] = self.portal_attr
+        self.display.draw_sprite(self.screen_buf, self.portal_col, self.portal_y, self.portal_graphic, False)
+        return False
+
+    def _decrease_air(self) -> bool:
+        self.game_clock = (self.game_clock - 4) & 0xFF
+        if self.game_clock == 0xFC:
+            if self.remaining_air == 0x24:
+                return False
+            self.remaining_air -= 1
+
+        pixels_right = (self.game_clock & 0xE0) >> 5
+        mask = (0xFF << (8 - pixels_right)) & 0xFF if pixels_right > 0 else 0
+        col = self.remaining_air - 0x20
+        for py in range(138, 142):
+            self.display.pixels[screen_offset(col, py)] = mask
+        return True
+
+    # ------------------------------------------------------------------
+    # Death, Cavern Complete, Game Over Sequences
+    # ------------------------------------------------------------------
+
+    def _update_dying(self, dt: float) -> None:
+        self.seq_timer -= dt
+        if self.seq_timer > 0.0:
+            return
+        if self.seq_counter >= 64:
+            self.display.set_top_attrs(self.seq_counter)
+            self.audio.play_death_step(self.seq_counter)
+            self.seq_counter -= 1
+            self.seq_timer = 0.045
+        else:
+            if self.lives == 0:
+                self._start_game_over()
+            else:
+                self.lives -= 1
+                self.load_cavern(self.cavern_idx)
+                self.state = GameState.PLAYING
+
+    def _start_next_cavern(self) -> None:
+        next_idx = self.cavern_idx + 1
+        if next_idx == 20:
+            next_idx = 0
+            if not self.demo_mode and not self.cheat_active:
+                # Willy escaped The Final Barrier! Draw Willy + Swordfish
+                self.display.draw_sprite(self.display.pixels, 19, 16, data.WILLY_SPRITES[2], False)
+                self.display.draw_sprite(self.display.pixels, 19, 40, data.SWORDFISH_SPRITE, False)
+                self.display.attrs[2 * 32 + 19] = 47
+                self.display.attrs[2 * 32 + 20] = 47
+                self.display.attrs[3 * 32 + 19] = 39
+                self.display.attrs[3 * 32 + 20] = 39
+                self.display.attrs[5 * 32 + 19] = 69
+                self.display.attrs[5 * 32 + 20] = 69
+                self.display.attrs[6 * 32 + 19] = 70
+                self.display.attrs[6 * 32 + 20] = 71
+                self.display.attrs[7 * 32 + 19] = 0
+                self.display.attrs[7 * 32 + 20] = 0
+                self.audio.play_final_fanfare()
+                self.cavern_idx = 0
+                self.state = GameState.CAVERN_COMPLETE_FANFARE
+                self.seq_timer = 1.8
+                return
+        self.cavern_idx = next_idx
+        self.state = GameState.CAVERN_COMPLETE_CYCLE
+        self.seq_counter = 63
+        self.seq_timer = 0.0
+
+    def _update_complete_fanfare(self, dt: float) -> None:
+        self.seq_timer -= dt
+        if self.seq_timer <= 0.0:
+            self.state = GameState.CAVERN_COMPLETE_CYCLE
+            self.seq_counter = 63
+            self.seq_timer = 0.0
+
+    def _update_complete_cycle(self, dt: float) -> None:
+        self.seq_timer -= dt
+        if self.seq_timer > 0.0:
+            return
+        if self.seq_counter > 0:
+            self.display.set_top_attrs(self.seq_counter)
+            self.seq_counter -= 1
+            self.seq_timer = 0.008
+        else:
+            if self.demo_mode:
+                self.load_cavern(self.cavern_idx)
+                self.state = GameState.PLAYING
+            else:
+                self.state = GameState.CAVERN_COMPLETE_AIR
+                self.seq_timer = 0.0
+
+    def _update_complete_air(self, dt: float) -> None:
+        self.seq_timer -= dt
+        if self.seq_timer > 0.0:
+            return
+        if self._decrease_air():
+            self.add_score(1)
+            self._draw_scores()
+            self.audio.play_air_tick(self.remaining_air)
+            self.seq_timer = 0.006
+        else:
+            self.load_cavern(self.cavern_idx)
+            self.state = GameState.PLAYING
+
+    def _start_game_over(self) -> None:
+        if self.score > self.high_score:
+            self.high_score = self.score
+        self._draw_scores()
+        self.display.clear_top_two_thirds()
+        self.display.border_color = 0
+        self.display.draw_sprite(self.display.pixels, 15, 96, data.WILLY_SPRITES[1], False)
+        self.display.draw_sprite(self.display.pixels, 15, 112, data.PLINTH_SPRITE, False)
+        self.seq_counter = 0
+        self.seq_timer = 0.0
+        self.state = GameState.GAME_OVER_BOOT
+
+    def _update_game_over_boot(self, dt: float) -> None:
+        self.seq_timer -= dt
+        if self.seq_timer > 0.0:
+            return
+        if self.seq_counter < 196:
+            y_px = (self.seq_counter >> 1) & 0x7F
+            self.display.draw_sprite(self.display.pixels, 15, y_px, data.BOOT_SPRITE, False)
+            paper = (self.seq_counter & 0x0C) << 1
+            self.display.set_top_attrs(paper | 71)
+            self.audio.play_boot_step(self.seq_counter)
+            self.seq_counter += 4
+            self.seq_timer = 0.025
+        else:
+            self.display.print_message(10, 6, "Game")
+            self.display.print_message(18, 6, "Over")
+            self.seq_counter = 0
+            self.seq_timer = 0.0
+            self.state = GameState.GAME_OVER_GLISTEN
+
+    def _update_game_over_glisten(self, dt: float) -> None:
+        self.seq_timer -= dt
+        if self.seq_timer > 0.0:
+            return
+        if self.seq_counter < 80:
+            cols = [10, 11, 12, 13, 18, 19, 20, 21]
+            for i, col in enumerate(cols):
+                self.display.attrs[6 * 32 + col] = 0x40 | ((self.seq_counter + i) & 0x07)
+            self.seq_counter += 1
+            self.seq_timer = 0.02
+        else:
+            self.enter_title_screen()
