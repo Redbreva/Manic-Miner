@@ -11,7 +11,7 @@ PYINSTALLER_CONFIG_DIR="${PYINSTALLER_CONFIG_DIR:-/tmp/pyinstaller_cfg}" \
   --onedir \
   --name "Manic Miner" \
   --icon "$ROOT_DIR/Python/assets/manic_miner.icns" \
-  --add-data "$ROOT_DIR/Python/assets/manic_miner.png:assets" \
+  --add-data "$ROOT_DIR/Python/assets:assets" \
   --paths "$ROOT_DIR/Python" \
   --distpath "$ROOT_DIR" \
   --workpath /tmp/manic_miner_build \

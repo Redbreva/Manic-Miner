@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 from enum import Enum, auto
+import os
+import sys
 import pygame
 
 import data
 from audio import SpectrumAudio
+from hires_art import HiResArtBank
 from spectrum import (
     SpectrumDisplay,
     attr_addr_to_rc,
@@ -48,13 +51,16 @@ class ManicMinerGame:
     def __init__(self, display: SpectrumDisplay, audio: SpectrumAudio) -> None:
         self.display = display
         self.audio = audio
+        self.hires_art = HiResArtBank()
+        self._hires_canvas = pygame.Surface((1024, 512))
 
         self.state = GameState.TITLE_TUNE
         self.high_score = 0
         self.score = 0
         self.lives = 2
         self.cavern_idx = 0
-        self.demo_mode = 0
+        self.is_demo = False
+        self.demo_timer = 0
         self.music_enabled = True
         self.music_note_idx = 0
         self.screen_flash_counter = 0
@@ -122,7 +128,10 @@ class ManicMinerGame:
         self.seq_counter = 0
         self.seq_timer = 0.0
         self.game_tick_accum = 0.0
-        self.game_tick_interval = 1.0 / 18.0  # ~18 Hz authentic Spectrum speed
+        self.base_tick_interval = 1.0 / 18.0  # ~18 Hz authentic Spectrum speed
+        self.speed_mult = 1.0
+        self.hires_mode = True
+        self.fullscreen = False
 
         # Edge-triggered key tracking
         self._prev_music_toggle = False
@@ -138,7 +147,8 @@ class ManicMinerGame:
     def enter_title_screen(self) -> None:
         self.state = GameState.TITLE_TUNE
         self.cavern_idx = 0
-        self.demo_mode = 0
+        self.is_demo = False
+        self.demo_timer = 0
         self.music_note_idx = 0
         self.screen_flash_counter = 0
         self.lives = 2
@@ -163,7 +173,8 @@ class ManicMinerGame:
         self.score = 0
         self.lives = 2
         self.cavern_idx = 0
-        self.demo_mode = 64 if demo else 0
+        self.is_demo = demo
+        self.demo_timer = 64 if demo else 0
         self.cheat_progress = 0
         self.cheat_active = False
         self.load_cavern(self.cavern_idx)
@@ -178,10 +189,16 @@ class ManicMinerGame:
 
         self.tile_attrs = []
         self.tile_pixels = []
+        tile_names = ["", "FLOOR", "CRUMB", "WALL", "CONV", "NAST1", "NAST2", "EXTRA"]
         for t in range(8):
             base = 0x220 + t * 9
             self.tile_attrs.append(raw[base])
-            self.tile_pixels.append(raw[base + 1 : base + 9])
+            pix = raw[base + 1 : base + 9]
+            if t >= 1:
+                ov = self._load_lores_bits(f"C{self.cavern_idx:02d}-{tile_names[t]}", 8, 8)
+                if ov is not None:
+                    pix = ov
+            self.tile_pixels.append(pix)
         self.extra_tile_pixels = self.tile_pixels[7]
 
         self.willy_y2 = raw[0x268]
@@ -212,14 +229,14 @@ class ManicMinerGame:
             self.items.append([i_attr, i_off, r, c])
 
         self.portal_attr = raw[0x28F]
-        self.portal_graphic = raw[0x290:0x2B0]
+        self.portal_graphic = self._load_lores_bits(f"C{self.cavern_idx:02d}-PORTAL", 16, 16) or raw[0x290:0x2B0]
         p_attr_addr = raw[0x2B0] | (raw[0x2B1] << 8)
         self.portal_attr_off = (p_attr_addr - 0x5C00) & 0x1FF
         p_scr_addr = raw[0x2B2] | (raw[0x2B3] << 8)
         p_row, self.portal_col = screen_buf_addr_to_rc(p_scr_addr)
         self.portal_y = p_row * 8
 
-        self.item_graphic = raw[0x2B4:0x2BC]
+        self.item_graphic = self._load_lores_bits(f"C{self.cavern_idx:02d}-ITEM", 8, 8) or raw[0x2B4:0x2BC]
         self.remaining_air = raw[0x2BC]
         self.game_clock = raw[0x2BD]
 
@@ -274,8 +291,8 @@ class ManicMinerGame:
         self._draw_scores()
         self.display.border_color = self.border_color
 
-        if self.demo_mode:
-            self.demo_mode = 64
+        if self.is_demo:
+            self.demo_timer = 64
 
     def _build_empty_screen(self) -> None:
         self.empty_screen[:] = b"\x00" * 4096
@@ -295,11 +312,16 @@ class ManicMinerGame:
         if self.cavern_idx == 19:
             self.empty_screen[0:2048] = data.TITLE_SCREEN_TOP[0:2048]
 
+    def _update_hires_air(self) -> None:
+        units = max(0, (self.remaining_air - 0x24) * 8 + (self.game_clock >> 5))
+        self.display.set_hires_air(units / (27 * 8))
+
     def _draw_full_air_bar(self) -> None:
         bar_len = max(0, self.remaining_air - 0x24)
         for py in range(138, 142):
             for col in range(4, 4 + bar_len):
                 self.display.pixels[screen_offset(col, py)] = 0xFF
+        self._update_hires_air()
 
     def _draw_scores(self) -> None:
         self.display.print_message(11, 19, f"{self.high_score:06d}")
@@ -418,10 +440,10 @@ class ManicMinerGame:
         keys: pygame.key.ScancodeWrapper,
         events: list[pygame.event.Event],
     ) -> None:
-        # Demo mode: any key exits to title screen
-        if self.demo_mode:
+        # Demo mode: any non-function key exits to title screen
+        if self.is_demo:
             for ev in events:
-                if ev.type == pygame.KEYDOWN:
+                if ev.type == pygame.KEYDOWN and not (pygame.K_F1 <= ev.key <= pygame.K_F12):
                     self.enter_title_screen()
                     return
 
@@ -432,14 +454,14 @@ class ManicMinerGame:
             self.enter_title_screen()
             return
 
-        # Music toggle: M or H/J/K/L/Enter (edge triggered)
+        # Music toggle: H/J/K/L (edge triggered; F3 on the key strip also toggles)
+        # Note: Enter and M are intentionally excluded so starting the game with Enter
+        # or jumping with M does not accidentally mute the in-game music.
         m_down = bool(
-            keys[pygame.K_m]
-            or keys[pygame.K_h]
+            keys[pygame.K_h]
             or keys[pygame.K_j]
             or keys[pygame.K_k]
             or keys[pygame.K_l]
-            or keys[pygame.K_RETURN]
         )
         if m_down and not self._prev_music_toggle:
             self.music_enabled = not self.music_enabled
@@ -464,9 +486,10 @@ class ManicMinerGame:
         self._check_cheat_and_teleport(keys, events)
 
         self.game_tick_accum += dt
-        if self.game_tick_accum < self.game_tick_interval:
+        tick_interval = self.base_tick_interval / self.speed_mult
+        if self.game_tick_accum < tick_interval:
             return
-        self.game_tick_accum -= self.game_tick_interval
+        self.game_tick_accum -= tick_interval
 
         self._step_game_frame(keys)
 
@@ -524,7 +547,7 @@ class ManicMinerGame:
         self._move_horz_guardians()
 
         willy_died = False
-        if not self.demo_mode:
+        if not self.is_demo:
             if self._move_willy(keys):
                 willy_died = True
             elif self._check_set_willy_attrs():
@@ -574,7 +597,7 @@ class ManicMinerGame:
             willy_died = True
 
         if willy_died:
-            if self.demo_mode:
+            if self.is_demo:
                 self._start_next_cavern()
             else:
                 self.state = GameState.DYING
@@ -585,12 +608,13 @@ class ManicMinerGame:
         # In-game music
         if self.music_enabled:
             self.music_note_idx = (self.music_note_idx + 1) & 0xFF
-            note = data.IN_GAME_TUNE[(self.music_note_idx & 126) >> 1]
-            self.audio.play_ingame_note(note)
+            if not self.audio.modern_mode or (self.music_note_idx & 1) == 0:
+                note = data.IN_GAME_TUNE[(self.music_note_idx & 126) >> 1]
+                self.audio.play_ingame_note(note)
 
-        if self.demo_mode:
-            self.demo_mode -= 1
-            if self.demo_mode == 0:
+        if self.is_demo:
+            self.demo_timer -= 1
+            if self.demo_timer <= 0:
                 self._start_next_cavern()
 
     # ------------------------------------------------------------------
@@ -667,6 +691,7 @@ class ManicMinerGame:
         self.willy_flags &= ~0x02
         if self.airborne == 0:
             self.airborne = 2
+            self.audio.play_modern_fall()
             return False
 
         self.airborne += 1
@@ -742,6 +767,7 @@ class ManicMinerGame:
         if jump:
             self.jump_counter = 0
             self.airborne = 1
+            self.audio.play_modern_jump()
 
         return self._move_willy_horizontal_only()
 
@@ -804,7 +830,7 @@ class ManicMinerGame:
         sprite_idx = (4 if (self.willy_flags & 1) else 0) + (self.willy_frame & 3)
         col = self.willy_attr_off & 0x1F
         y_px = (self.willy_y2 >> 1) & 0x7F
-        self.display.draw_sprite(self.screen_buf, col, y_px, data.WILLY_SPRITES[sprite_idx], True)
+        self.display.draw_sprite(self.screen_buf, col, y_px, data.WILLY_SPRITES[sprite_idx], or_only=True)
 
     # ------------------------------------------------------------------
     # Guardians, Conveyors, Items, Portal
@@ -885,6 +911,7 @@ class ManicMinerGame:
             off = item[1]
             if (self.attr_buf[off] & 0x07) == 0x07:
                 self.add_score(100)
+                self.audio.play_item_collect()
                 item[0] = 0
                 continue
             new_attr = (item[0] & 0xF8) | 0x03
@@ -1063,6 +1090,7 @@ class ManicMinerGame:
         col = self.remaining_air - 0x20
         for py in range(138, 142):
             self.display.pixels[screen_offset(col, py)] = mask
+        self._update_hires_air()
         return True
 
     # ------------------------------------------------------------------
@@ -1090,7 +1118,7 @@ class ManicMinerGame:
         next_idx = self.cavern_idx + 1
         if next_idx == 20:
             next_idx = 0
-            if not self.demo_mode and not self.cheat_active:
+            if not self.is_demo and not self.cheat_active:
                 # Willy escaped The Final Barrier! Draw Willy + Swordfish
                 self.display.draw_sprite(self.display.pixels, 19, 16, data.WILLY_SPRITES[2], False)
                 self.display.draw_sprite(self.display.pixels, 19, 40, data.SWORDFISH_SPRITE, False)
@@ -1130,7 +1158,7 @@ class ManicMinerGame:
             self.seq_counter -= 1
             self.seq_timer = 0.008
         else:
-            if self.demo_mode:
+            if self.is_demo:
                 self.load_cavern(self.cavern_idx)
                 self.state = GameState.PLAYING
             else:
@@ -1180,6 +1208,259 @@ class ManicMinerGame:
             self.seq_counter = 0
             self.seq_timer = 0.0
             self.state = GameState.GAME_OVER_GLISTEN
+
+    # ------------------------------------------------------------------
+    # Function Key Strip Actions & Status
+    # ------------------------------------------------------------------
+
+    def toggle_hires(self) -> None:
+        self.hires_mode = not self.hires_mode
+        self.display.hires_mode = self.hires_mode
+        self.audio.modern_mode = self.hires_mode
+
+    def render_hires_playfield(self, target: pygame.Surface, rect: pygame.Rect) -> None:
+        """Render the multi-colour Hi-Res playfield (top 16 rows) and extra lives."""
+        if not self.hires_mode or self.state not in (
+            GameState.PLAYING,
+            GameState.PAUSED,
+            GameState.DYING,
+            GameState.CAVERN_COMPLETE_CYCLE,
+        ):
+            return
+
+        canvas = self._hires_canvas
+        # Subtle atmospheric cavern backdrop tinted by background paper colour
+        bg_attr = self.tile_attrs[0]
+        bg_paper = (bg_attr >> 3) & 7
+        base_r, base_g, base_b = (8, 10, 22) if bg_paper == 0 else (
+            18 if (bg_paper & 2) else 6,
+            18 if (bg_paper & 4) else 6,
+            24 if (bg_paper & 1) else 8,
+        )
+        for y in range(512):
+            t = y / 511.0
+            c = (
+                min(255, int(base_r + 16 * t)),
+                min(255, int(base_g + 18 * t)),
+                min(255, int(base_b + 28 * t)),
+            )
+            pygame.draw.line(canvas, c, (0, y), (1023, y))
+
+        # Cavern 19 (The Final Barrier): keep the sky/house backdrop in top third
+        if self.cavern_idx == 19:
+            top_surf = pygame.transform.scale(self.display._surface.subsurface((0, 0, 256, 64)), (1024, 256))
+            canvas.blit(top_surf, (0, 0))
+
+        # Draw 32x32 HD tiles
+        for idx in range(512):
+            attr = self.empty_attr[idx]
+            if attr == bg_attr:
+                continue
+            kind = 1
+            for k in range(1, 8):
+                if self.tile_attrs[k] == attr:
+                    kind = k
+                    break
+            row = idx >> 5
+            col = idx & 31
+            if kind in (2, 4):
+                pix_8 = bytes(self.empty_screen[screen_offset(col, row * 8 + py)] for py in range(8))
+            else:
+                pix_8 = self.tile_pixels[kind]
+            tile_surf = self.hires_art.get_tile(kind, attr, pix_8, self.cavern_idx)
+            canvas.blit(tile_surf, (col * 32, row * 32))
+
+        # Solar Power Generator light beam (Cavern 18)
+        if self.cavern_idx == 18:
+            beam_surf = pygame.Surface((32, 32), pygame.SRCALPHA)
+            beam_surf.fill((255, 245, 110, 115))
+            for idx in range(512):
+                if self.attr_buf[idx] == 0x77:
+                    canvas.blit(beam_surf, ((idx & 31) * 32, (idx >> 5) * 32))
+
+        # Portal (64x64 HD)
+        flashing = (self.portal_attr & 0x80) != 0
+        p_surf = self.hires_art.get_portal_sprite(
+            self.portal_attr, flashing, self.portal_graphic, self.music_note_idx, self.cavern_idx
+        )
+        canvas.blit(p_surf, (self.portal_col * 32, self.portal_y * 4))
+
+        # Collectible Items (32x32 HD)
+        for item in self.items:
+            if item[0] == 0:
+                continue
+            i_surf = self.hires_art.get_item_sprite(self.cavern_idx, item[0])
+            canvas.blit(i_surf, (item[3] * 32, item[2] * 32))
+
+        # Horizontal Guardians (64x64 HD with smooth sub-cell motion)
+        for g_attr, g_off, frame in self.hires_guardian_iter():
+            g_surf = self.hires_art.get_guardian_sprite(self.cavern_idx, g_attr, frame)
+            sub_x = (frame & 3) * 8
+            canvas.blit(g_surf, ((g_off & 31) * 32 + sub_x, (g_off >> 5) * 32))
+
+        # Vertical Guardians / Skylabs (64x64 HD)
+        if self.cavern_idx == 13:
+            for v in self.v_guardians:
+                frame = v[1] & 7
+                v_surf = self.hires_art.get_guardian_sprite(self.cavern_idx, v[0], frame, is_skylab=True)
+                canvas.blit(v_surf, (v[3] * 32, v[2] * 4))
+        elif self.cavern_idx >= 8 and self.cavern_idx != 13:
+            for v in self.v_guardians:
+                frame = v[1] & 3
+                v_surf = self.hires_art.get_guardian_sprite(self.cavern_idx, v[0], frame, is_vguard=True)
+                canvas.blit(v_surf, (v[3] * 32, (v[2] & 0x7F) * 4))
+
+        # Eugene (Cavern 4, 64x64 HD)
+        if self.cavern_idx == 4:
+            e_attr = 7 if self.attr_last_item != 0 else ((self.game_clock >> 2) & 0x07)
+            e_surf = self.hires_art.get_guardian_sprite(4, e_attr, 0, is_eugene=True)
+            canvas.blit(e_surf, (15 * 32, (self.multi_use_coord & 0x7F) * 4))
+
+        # Kong Beast (Caverns 7 & 11, 64x64 HD)
+        if self.cavern_idx in (7, 11) and self.eugene_or_kong_status != 2:
+            if self.eugene_or_kong_status == 0:
+                frame = 1 if (self.game_clock & 32) else 0
+                ky = 0
+                k_attr = 0x44
+            else:
+                frame = 2 + (1 if (self.game_clock & 32) else 0)
+                ky = self.multi_use_coord * 4
+                k_attr = 0x46
+            k_surf = self.hires_art.get_guardian_sprite(self.cavern_idx, k_attr, frame, is_kong=True)
+            canvas.blit(k_surf, (15 * 32, ky))
+
+        # Miner Willy (64x64 HD with smooth sub-cell walking)
+        if not self.is_demo:
+            sprite_idx = (4 if (self.willy_flags & 1) else 0) + (self.willy_frame & 3)
+            w_surf = self.hires_art.get_willy_sprite(sprite_idx, data.WILLY_SPRITES[sprite_idx])
+            wx = (self.willy_attr_off & 31) * 32 + (self.willy_frame & 3) * 8 - 8
+            wy = ((self.willy_y2 >> 1) & 0x7F) * 4
+            canvas.blit(w_surf, (wx, wy))
+
+        # Blit smooth-scaled HD playfield (top 128/192 of rect)
+        pf_h = int(round(rect.height * (128.0 / 192.0)))
+        scaled_pf = pygame.transform.smoothscale(canvas, (rect.width, pf_h))
+        target.blit(scaled_pf, (rect.left, rect.top))
+
+        # Apply Hi-Res colour flash tint during death / cavern completion cycle
+        if self.state in (GameState.DYING, GameState.CAVERN_COMPLETE_CYCLE):
+            from spectrum import SPECTRUM_PALETTE
+            c_idx = (self.seq_counter & 7) | (8 if (self.seq_counter & 0x40) else 0)
+            rgb = SPECTRUM_PALETTE[c_idx]
+            tint = pygame.Surface((rect.width, pf_h), pygame.SRCALPHA)
+            tint.fill((int(rgb[0]), int(rgb[1]), int(rgb[2]), 135))
+            target.blit(tint, (rect.left, rect.top))
+
+        # Multi-colour HD extra lives in row 21
+        life_frame = (self.music_note_idx >> 1) & 0x03
+        life_surf = self.hires_art.get_willy_sprite(life_frame, data.WILLY_SPRITES[life_frame])
+        cell_w = rect.width / 32.0
+        cell_h = rect.height / 24.0
+        lw = max(8, int(round(cell_w * 2)))
+        lh = max(8, int(round(cell_h * 2)))
+        life_scaled = pygame.transform.smoothscale(life_surf, (lw, lh))
+        ly = int(round(rect.top + 21 * cell_h))
+        # Clear row 21-22 background
+        pygame.draw.rect(target, (0, 0, 0), (rect.left, ly, rect.width, lh + 2))
+        for i in range(min(self.lives, 14)):
+            lx = int(round(rect.left + (i * 2) * cell_w))
+            target.blit(life_scaled, (lx, ly))
+
+    @staticmethod
+    def _load_lores_bits(name: str, w: int, h: int) -> bytes | None:
+        base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+        path = os.path.join(base, "assets", "sprites_lores", f"{name}.png")
+        if not os.path.exists(path):
+            return None
+        try:
+            s = pygame.image.load(path)
+            if s.get_size() != (w, h):
+                s = pygame.transform.scale(s, (w, h))
+            out = bytearray()
+            for py in range(h):
+                for bx in range(w // 8):
+                    byte_val = 0
+                    for bit in range(8):
+                        px = bx * 8 + bit
+                        rgba = s.get_at((px, py))
+                        if rgba.a > 128:
+                            byte_val |= 1 << (7 - bit)
+                    out.append(byte_val)
+            return bytes(out)
+        except pygame.error:
+            return None
+
+    def hires_guardian_iter(self):
+        use_frames_4_7 = self.cavern_idx not in (0, 1, 2, 3, 4, 5, 6, 9, 15)
+        for g in self.h_guardians:
+            if g[0] == 0:
+                continue
+            frame = g[2] | (4 if use_frames_4_7 else 0)
+            yield (g[0] & 0x7F, g[1], frame)
+
+    def get_status_map(self) -> dict[str, str]:
+        return {
+            "start": "TITLE" if self.state in (GameState.TITLE_TUNE, GameState.TITLE_BANNER) else "GAME",
+            "pause": "PAUSED" if self.state == GameState.PAUSED else "RUN",
+            "music": "ON" if self.music_enabled else "OFF",
+            "sound": "ON" if self.audio.enabled else "MUTE",
+            "cav_prev": f"{self.cavern_idx + 1:02d}/20",
+            "cav_next": f"{self.cavern_idx + 1:02d}/20",
+            "cheat": "6031769" if self.cheat_active else "OFF",
+            "speed": f"{self.speed_mult:.1f}x",
+            "retry": "CAVERN",
+            "fullscreen": "FULL" if self.fullscreen else "WIN",
+            "demo": "DEMO" if self.is_demo else "PLAY",
+            "hires": "HI-RES" if self.hires_mode else "ORIG 48K",
+        }
+
+    def handle_function_key(self, f_num: int) -> str | None:
+        """Handle F1-F12 press or strip click. Returns 'toggle_fullscreen' if F10 pressed."""
+        if f_num == 1:
+            if self.state in (GameState.TITLE_TUNE, GameState.TITLE_BANNER):
+                self.start_new_game(demo=False)
+            else:
+                self.enter_title_screen()
+        elif f_num == 2:
+            if self.state == GameState.PLAYING:
+                self.state = GameState.PAUSED
+            elif self.state == GameState.PAUSED:
+                self.state = GameState.PLAYING
+        elif f_num == 3:
+            self.music_enabled = not self.music_enabled
+        elif f_num == 4:
+            self.audio.enabled = not self.audio.enabled
+            if not self.audio.enabled and self.audio.available:
+                pygame.mixer.stop()
+        elif f_num == 5:
+            if self.state not in (GameState.PLAYING, GameState.PAUSED):
+                self.start_new_game(demo=False)
+            self.load_cavern((self.cavern_idx - 1) % 20)
+            self.state = GameState.PLAYING
+        elif f_num == 6:
+            if self.state not in (GameState.PLAYING, GameState.PAUSED):
+                self.start_new_game(demo=False)
+            self.load_cavern((self.cavern_idx + 1) % 20)
+            self.state = GameState.PLAYING
+        elif f_num == 7:
+            self.cheat_active = not self.cheat_active
+            self.cheat_progress = 7 if self.cheat_active else 0
+        elif f_num == 8:
+            speeds = [1.0, 1.2, 0.8]
+            idx = speeds.index(self.speed_mult) if self.speed_mult in speeds else 0
+            self.speed_mult = speeds[(idx + 1) % len(speeds)]
+        elif f_num == 9:
+            if self.state in (GameState.PLAYING, GameState.PAUSED):
+                self.load_cavern(self.cavern_idx)
+                self.state = GameState.PLAYING
+        elif f_num == 10:
+            self.fullscreen = not self.fullscreen
+            return "toggle_fullscreen"
+        elif f_num == 11:
+            self.start_new_game(demo=True)
+        elif f_num == 12:
+            self.toggle_hires()
+        return None
 
     def _update_game_over_glisten(self, dt: float) -> None:
         self.seq_timer -= dt
