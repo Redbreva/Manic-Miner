@@ -1115,29 +1115,24 @@ class ManicMinerGame:
                 self.state = GameState.PLAYING
 
     def _start_next_cavern(self) -> None:
-        next_idx = self.cavern_idx + 1
-        if next_idx == 20:
-            next_idx = 0
-            if not self.is_demo and not self.cheat_active:
-                # Willy escaped The Final Barrier! Draw Willy + Swordfish
-                self.display.draw_sprite(self.display.pixels, 19, 16, data.WILLY_SPRITES[2], False)
-                self.display.draw_sprite(self.display.pixels, 19, 40, data.SWORDFISH_SPRITE, False)
-                self.display.attrs[2 * 32 + 19] = 47
-                self.display.attrs[2 * 32 + 20] = 47
-                self.display.attrs[3 * 32 + 19] = 39
-                self.display.attrs[3 * 32 + 20] = 39
-                self.display.attrs[5 * 32 + 19] = 69
-                self.display.attrs[5 * 32 + 20] = 69
-                self.display.attrs[6 * 32 + 19] = 70
-                self.display.attrs[6 * 32 + 20] = 71
-                self.display.attrs[7 * 32 + 19] = 0
-                self.display.attrs[7 * 32 + 20] = 0
-                self.audio.play_final_fanfare()
-                self.cavern_idx = 0
-                self.state = GameState.CAVERN_COMPLETE_FANFARE
-                self.seq_timer = 1.8
-                return
-        self.cavern_idx = next_idx
+        if self.cavern_idx == 19 and not self.is_demo and not self.cheat_active:
+            # Willy escaped The Final Barrier! Draw Willy + Swordfish
+            self.display.draw_sprite(self.display.pixels, 19, 16, data.WILLY_SPRITES[2], False)
+            self.display.draw_sprite(self.display.pixels, 19, 40, data.SWORDFISH_SPRITE, False)
+            self.display.attrs[2 * 32 + 19] = 47
+            self.display.attrs[2 * 32 + 20] = 47
+            self.display.attrs[3 * 32 + 19] = 39
+            self.display.attrs[3 * 32 + 20] = 39
+            self.display.attrs[5 * 32 + 19] = 69
+            self.display.attrs[5 * 32 + 20] = 69
+            self.display.attrs[6 * 32 + 19] = 70
+            self.display.attrs[6 * 32 + 20] = 71
+            self.display.attrs[7 * 32 + 19] = 0
+            self.display.attrs[7 * 32 + 20] = 0
+            self.audio.play_final_fanfare()
+            self.state = GameState.CAVERN_COMPLETE_FANFARE
+            self.seq_timer = 1.8
+            return
         self.state = GameState.CAVERN_COMPLETE_CYCLE
         self.seq_counter = 63
         self.seq_timer = 0.0
@@ -1159,6 +1154,7 @@ class ManicMinerGame:
             self.seq_timer = 0.008
         else:
             if self.is_demo:
+                self.cavern_idx = (self.cavern_idx + 1) % 20
                 self.load_cavern(self.cavern_idx)
                 self.state = GameState.PLAYING
             else:
@@ -1175,6 +1171,7 @@ class ManicMinerGame:
             self.audio.play_air_tick(self.remaining_air)
             self.seq_timer = 0.006
         else:
+            self.cavern_idx = (self.cavern_idx + 1) % 20
             self.load_cavern(self.cavern_idx)
             self.state = GameState.PLAYING
 

@@ -19,6 +19,8 @@ PYINSTALLER_CONFIG_DIR="${PYINSTALLER_CONFIG_DIR:-/tmp/pyinstaller_cfg}" \
   "$ROOT_DIR/Python/main.py"
 
 rm -rf "$ROOT_DIR/Manic Miner"
-xattr -cr "$ROOT_DIR/Manic Miner.app"
-codesign --force --deep --sign - "$ROOT_DIR/Manic Miner.app"
+plutil -replace CFBundleShortVersionString -string "0.4.0" "$ROOT_DIR/Manic Miner.app/Contents/Info.plist" 2>/dev/null || true
+plutil -replace CFBundleVersion -string "0.4.0" "$ROOT_DIR/Manic Miner.app/Contents/Info.plist" 2>/dev/null || true
+xattr -cr "$ROOT_DIR/Manic Miner.app" 2>/dev/null || true
+codesign --force --deep --sign - "$ROOT_DIR/Manic Miner.app" 2>/dev/null || true
 echo "Built: $ROOT_DIR/Manic Miner.app"

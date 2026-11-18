@@ -21,7 +21,9 @@ def _load_png(name: str, target_size: tuple[int, int] | None = None) -> pygame.S
     if not os.path.exists(path):
         return None
     try:
-        surf = pygame.image.load(path).convert_alpha()
+        surf = pygame.image.load(path)
+        if pygame.display.get_surface() is not None:
+            surf = surf.convert_alpha()
         if target_size is not None and surf.get_size() != target_size:
             surf = pygame.transform.smoothscale(surf, target_size)
         return surf

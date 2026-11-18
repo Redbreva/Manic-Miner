@@ -7,7 +7,9 @@ import sys
 import pygame
 
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_PYTHON_DIR = os.path.dirname(_HERE) if os.path.basename(_HERE) == "Generate" else _HERE
+sys.path.insert(0, _PYTHON_DIR)
 
 import data
 from hires_art import HiResArtBank
@@ -164,7 +166,7 @@ def main() -> None:
         sheet.blit(arrow, (x + 76, y + 40))
         sheet.blit(hi_s, (x + 108, y + 24))
 
-    out_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sprite_comparison.png")
+    out_path = os.path.join(_PYTHON_DIR, "sprite_comparison.png")
     pygame.image.save(sheet, out_path)
     print(f"Saved {out_path} ({sheet.get_width()}x{sheet.get_height()}, {len(entries)} entries)")
     pygame.quit()
