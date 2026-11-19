@@ -1,8 +1,9 @@
 # Specie_ManicMiner
 Python and Rust builds of the Spectrum Manic Miner to run under macOS (Tested with 27.2.1)
-<img width="464" height="411" alt="Screenshot 2026-11-17 at 10 40 35" src="https://github.com/user-attachments/assets/46cd3a8d-31dd-453d-a49b-fa148513876a" />
+<img width="464" height="411" alt="Hi-Res_Start_Screen" src="https://github.com/user-attachments/assets/523c23a3-4993-4818-b711-12d14b7bf7ef" />
+<img width="464" height="411" alt="Original_Start_Screen" src="https://github.com/user-attachments/assets/4798f947-c8c5-4b6f-ab5d-cdbee327cdcd" />
+
 
 Both a authentic look and feel Spectrum graphics/Sound version and a Higher Res Graphics and Sound mode available in both language version
-
-<img width="464" height="411" alt="Lo-Res" src="https://github.com/user-attachments/assets/de820049-f6f4-4943-af1d-0bd4ee6adbd5" />
-<img width="464" height="411" alt="Hi-Res" src="https://github.com/user-attachments/assets/7c0ee9d4-d603-4c12-a43b-d95a33ed393a" />
+<img width="464" height="411" alt="Hi_Res_Level_1" src="https://github.com/user-attachments/assets/e3e11f65-d4c2-487a-a7a0-17b8b8b34365" />
+<img width="464" height="411" alt="Original_Level_1" src="https://github.com/user-attachments/assets/2405b832-1158-4b2e-86db-be7fd3f8e73e" />
