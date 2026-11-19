@@ -10,7 +10,9 @@ from PIL import Image
 
 def _render_realistic_key(
     metal_col: tuple[float, float, float] = (238.0, 192.0, 58.0),
-    gem_col: tuple[float, float, float] | None = (228.0, 48.0, 195.0),
+    gem_col: tuple[float, float, float] | None = None,
+    sheen_col: tuple[float, float, float] = (255.0, 244.0, 195.0),
+    ornate_bow: bool = False,
 ) -> Image.Image:
     """Render a high-detail 3D Blinn-Phong shaded ornate key at 256x256 and downsample to 32x32."""
     S = 256
@@ -74,7 +76,7 @@ def _render_realistic_key(
         spec_sharp = spec_sharp * (1.0 - outline_bevel)
         spec_broad = spec_broad * (1.0 - 0.7 * outline_bevel)
 
-        hi_tint = aniso_col if aniso_col is not None else (255.0, 244.0, 195.0)
+        hi_tint = aniso_col if aniso_col is not None else sheen_col
         for c in range(3):
             val = (
                 base_col[c] * shade
@@ -254,7 +256,9 @@ def _render_realistic_key(
     draw_torus(bow_cx, bow_cy, 20.0, 44.0, 16.5, 20.0, gold_bright, 0.98, 46.0)
 
     # Ornate trefoil/crown bosses around the outer bow so it looks like a real vintage master key
-    for boss_deg in (-135.0, -45.0, 135.0):
+    # (Optional) bosses & inner cusps - off by default: at 32x32 they read as four bright
+    # blobs around the ring at 2/4/8/10 o'clock rather than as ornament.
+    for boss_deg in ((-135.0, -45.0, 135.0) if ornate_bow else ()):
         b_rad = math.radians(boss_deg)
         bx = bow_cx + math.cos(b_rad) * 58.0
         by = bow_cy + math.sin(b_rad) * 58.0
@@ -264,7 +268,7 @@ def _render_realistic_key(
             draw_ellipsoid(bx, by, 33.0, 6.5, 6.5, 7.0, gem_col, 1.0, 60.0)
 
     # Inner decorative cusps inside the bow ring for a regal clover/heart-cutout silhouette
-    for cusp_deg in (-90.0, 180.0):
+    for cusp_deg in ((-90.0, 180.0) if ornate_bow else ()):
         c_rad = math.radians(cusp_deg)
         cx_i = bow_cx + math.cos(c_rad) * 30.0
         cy_i = bow_cy + math.sin(c_rad) * 30.0
@@ -289,12 +293,13 @@ def main() -> None:
     os.makedirs(preview_dir, exist_ok=True)
 
     # All 11 Key caverns (the 10 caverns using the original Manic Miner key bitmap + C10 which had the small pink key)
-    key_caverns = [0, 2, 3, 5, 6, 8, 10, 16, 17, 18, 19]
+    key_caverns = [0, 2, 3, 5, 6, 8, 16, 17, 18, 19]  # C10 & C12 items come from generate_realistic_items.py
 
-    # Render a gleaming 24k Gold Master Key with a magenta ruby crown accent
+    # Render a polished rose-pink / magenta metallic key, tinted towards the Lo-Res magenta key
     key_img = _render_realistic_key(
-        metal_col=(245.0, 198.0, 56.0),
-        gem_col=(235.0, 52.0, 205.0),
+        metal_col=(238.0, 96.0, 206.0),
+        gem_col=None,
+        sheen_col=(255.0, 206.0, 246.0),
     )
 
     for c_idx in key_caverns:

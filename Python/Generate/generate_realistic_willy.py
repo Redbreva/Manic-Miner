@@ -27,7 +27,7 @@ def _render_willy_frame(walk_step: int, facing_left: bool, out_size: int = 64) -
     # Walk cycle angles (4 phases: 0=contact, 1=recoil/pass, 2=opposite contact, 3=high point)
     phase_angles = [0.52, 0.16, -0.52, -0.16]
     stride = phase_angles[walk_step & 3]
-    bob = -2.0 if (walk_step & 1) == 1 else 2.0
+    bob = 0.0
 
     # Procedural noise for denim / leather / skin micro-texture
     rng = np.random.default_rng(42)

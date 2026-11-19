@@ -101,6 +101,7 @@ pub struct ManicMinerGame {
     tune_timer: f32,
     active_piano_keys: Vec<usize>,
     banner_idx: usize,
+    pub title_willy_frame: usize,
     banner_timer: f32,
 
     // Cavern buffers
@@ -187,6 +188,7 @@ impl ManicMinerGame {
             tune_timer: 0.0,
             active_piano_keys: Vec::new(),
             banner_idx: 0,
+            title_willy_frame: 1,
             banner_timer: 0.0,
             empty_attr: [0; 512],
             empty_screen: [0; 4096],
@@ -270,6 +272,7 @@ impl ManicMinerGame {
         self.active_piano_keys.clear();
         self.banner_idx = 0;
         self.banner_timer = 0.0;
+        self.title_willy_frame = 1;
     }
 
     pub fn start_new_game(&mut self, demo: bool) {
@@ -378,6 +381,13 @@ impl ManicMinerGame {
                 left_col: raw[off + 5] & 0x1F,
                 right_col: raw[off + 6] & 0x1F,
             });
+        }
+        if self.cavern_idx == 18 {
+            // Solar Power Generator: the original data lets the three right-hand guardians patrol past the
+            // left end of their ledges (cols 22/23); stop them at the ledge end (col 24) instead.
+            for g in self.h_guardians.iter_mut().take(3) {
+                g.left_col = g.left_col.max(24);
+            }
         }
 
         self.eugene_or_kong_status = raw[0x2DB];
@@ -565,6 +575,7 @@ impl ManicMinerGame {
             let msg = String::from_utf8_lossy(&banner[self.banner_idx..end]).to_string();
             self.display.print_message(0, 19, &msg);
             let frame = (self.banner_idx & 0x06) >> 1;
+            self.title_willy_frame = frame;
             SpectrumDisplay::draw_sprite(
                 &mut self.display.pixels,
                 29,
@@ -1521,6 +1532,10 @@ impl ManicMinerGame {
             )
     }
 
+    pub fn is_title_screen(&self) -> bool {
+        matches!(self.state, GameState::TitleTune | GameState::TitleBanner)
+    }
+
     pub fn render_hires_playfield(&mut self) {
         let bg_attr = self.tile_attrs[0];
         let bg_paper = (bg_attr >> 3) & 7;
@@ -1547,13 +1562,39 @@ impl ManicMinerGame {
             }
         }
 
+        // Cavern 19 (The Final Barrier): the top third is the title-screen picture - the Hi-Res
+        // TITLE-PICTURE.png if present, otherwise drawn 4x from the cavern's own pixel/attribute buffers
+        let title_pic = if self.cavern_idx == 19 { self.hires_art.get_title_picture() } else { None };
+        if let Some(pic) = title_pic {
+            blit_rgba(&mut self.hires_canvas, 1024, 512, &pic, 0, 0);
+        } else if self.cavern_idx == 19 {
+            for y in 0..64 {
+                for col in 0..32 {
+                    let attr = self.empty_attr[(y >> 3) * 32 + col];
+                    let (ink, paper) = self.display.attr_colors(attr);
+                    let byte = self.empty_screen[screen_offset(col, y)];
+                    for bit in 0..8 {
+                        let c = if (byte >> (7 - bit)) & 1 != 0 { ink } else { paper };
+                        let x0 = (col * 8 + bit) * 4;
+                        for dy in 0..4 {
+                            for dx in 0..4 {
+                                let off = ((y * 4 + dy) * 1024 + x0 + dx) * 4;
+                                self.hires_canvas[off..off + 3].copy_from_slice(&c);
+                                self.hires_canvas[off + 3] = 255;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         // Tiles
         for idx in 0..512 {
             let attr = self.empty_attr[idx];
             if attr == bg_attr {
                 continue;
             }
-            let mut kind = 1;
+            let mut kind = 0;
             for k in 1..8 {
                 if self.tile_attrs[k] == attr {
                     kind = k;
@@ -1562,7 +1603,22 @@ impl ManicMinerGame {
             }
             let row = idx >> 5;
             let col = idx & 31;
-            let pix_8 = if kind == 2 || kind == 4 {
+            if self.cavern_idx == 19 && idx < 256 {
+                // Only draw an HD tile where the picture cell really holds that tile's graphic,
+                // otherwise let the picture show through
+                let mut live = [0_u8; 8];
+                for py in 0..8 {
+                    live[py] = self.empty_screen[screen_offset(col, row * 8 + py)];
+                }
+                if kind == 0 || live != self.tile_pixels[kind] {
+                    continue;
+                }
+            }
+            if kind == 0 {
+                kind = 1;
+            }
+            // Crumbling floors, conveyors and switches change on screen, so read their live pixels
+            let pix_8 = if kind == 2 || kind == 4 || kind == 7 {
                 let mut arr = [0_u8; 8];
                 for py in 0..8 {
                     arr[py] = self.empty_screen[screen_offset(col, row * 8 + py)];
@@ -1624,21 +1680,29 @@ impl ManicMinerGame {
             }
         }
 
-        // Horizontal guardians
-        let use_4_7 = !matches!(self.cavern_idx, 0..=6 | 9 | 15);
+        // Horizontal guardians (smooth directional animation without 14 Hz strobing)
         for g in &self.h_guardians {
             if g.attr_speed == 0 {
                 continue;
             }
-            let frame = (g.frame as usize) | (if use_4_7 { 4 } else { 0 });
-            if let Some(gs) = self.hires_art.get_guardian(self.cavern_idx, frame, false, false, false, false) {
-                let sub_x = (frame & 3) * 8;
+            let pos_frame = g.frame as usize;
+            let facing_left = pos_frame >= 4;
+            let col = g.attr_off & 0x1F;
+            let sub = pos_frame & 3;
+            let total_sub = col * 4 + sub;
+            let anim_frame = if facing_left {
+                4 + (((128 - total_sub) >> 1) & 3)
+            } else {
+                (total_sub >> 1) & 3
+            };
+            if let Some(gs) = self.hires_art.get_guardian(self.cavern_idx, anim_frame, false, false, false, false) {
+                let sub_x = sub * 8;
                 blit_rgba(
                     &mut self.hires_canvas,
                     1024,
                     512,
                     &gs,
-                    ((g.attr_off & 31) * 32 + sub_x) as i32,
+                    (col * 32 + sub_x) as i32,
                     ((g.attr_off >> 5) * 32) as i32,
                 );
             }
@@ -1652,10 +1716,11 @@ impl ManicMinerGame {
                 }
             }
         } else if self.cavern_idx >= 8 {
+            let v_anim = ((self.game_clock >> 3) & 3) as usize;
             for v in &self.v_guardians {
                 if let Some(vs) =
                     self.hires_art
-                        .get_guardian(self.cavern_idx, v.frame as usize & 3, false, false, false, true)
+                        .get_guardian(self.cavern_idx, v_anim, false, false, false, true)
                 {
                     blit_rgba(
                         &mut self.hires_canvas,
@@ -1697,9 +1762,18 @@ impl ManicMinerGame {
 
         // Miner Willy
         if !self.is_demo {
-            let sprite_idx = (if (self.willy_flags & 1) != 0 { 4 } else { 0 }) + (self.willy_frame as usize & 3);
+            let facing_left = (self.willy_flags & 1) != 0;
+            let w_col = self.willy_attr_off & 31;
+            let w_sub = (self.willy_frame as usize) & 3;
+            let w_total = w_col * 4 + w_sub;
+            let w_step = if facing_left {
+                ((128 - w_total) >> 1) & 3
+            } else {
+                (w_total >> 1) & 3
+            };
+            let sprite_idx = (if facing_left { 4 } else { 0 }) + w_step;
             if let Some(ws) = self.hires_art.get_willy(sprite_idx) {
-                let wx = ((self.willy_attr_off & 31) * 32 + (self.willy_frame as usize & 3) * 8) as i32 - 8;
+                let wx = (w_col * 32 + w_sub * 8) as i32 - 8;
                 let wy = (((self.willy_y2 >> 1) & 0x7F) as i32) * 4;
                 blit_rgba(&mut self.hires_canvas, 1024, 512, &ws, wx, wy);
             }

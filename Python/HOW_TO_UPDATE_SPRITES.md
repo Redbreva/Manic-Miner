@@ -9,13 +9,17 @@ Whenever you edit, replace, or generate new PNG images in `Python/assets/sprites
 
 ---
 
-## Quick One-Liner (Update Sheet + Rebuild Both `.app` Bundles)
+## Quick Reference 
+
+## (Update Sheet + Rebuild Both `.app` Bundles)
 
 Open a Terminal in the `ManicMiner` project root folder and run:
 
 ```bash
 cd "/Users/mark/Documents/Programming Projects/ManicMiner"
-.venv/bin/python Python/Generate/generate_sprite_sheet.py && bash Python/build_app.sh && bash Rust/build_app.sh
+.venv/bin/python Python/Generate/generate_sprite_sheet.py
+bash Python/build_app.sh
+bash Rust/build_app.sh
 ```
 
 ---
@@ -32,10 +36,13 @@ All PNG files must have a transparent background (`RGBA`). If a file is larger o
 | **Collectible Item** | `C<XX>-ITEM.png` (e.g. `C01-ITEM.png`) | `32×32` | `8×8` | `<XX>` is the 2-digit cavern number (`00`–`19`) |
 | **Portal (Closed / Open)** | `C<XX>-PORTAL.png`, `C<XX>-PORTAL-OPEN.png` | `64×64` | `16×16` | `PORTAL-OPEN` is shown when all items are collected |
 | **Cavern Tiles** | `C<XX>-FLOOR.png`, `CRUMB`, `WALL`, `CONV`, `NAST1`, `NAST2`, `EXTRA` | `32×32` | `8×8` | `CRUMB` (crumbling floor) and `CONV` (conveyor) animate automatically |
+| **Switches (Caverns 07, 11, 15)** | `C<XX>-EXTRA.png`, `C<XX>-EXTRA-ON.png` | `32×32` | `8×8` | Ceiling-mounted lever hanging down; `EXTRA-ON` (lever swung right) is shown once Willy jumps up and flips it |
 | **Horizontal Guardians** | `C<XX>-HGUARD-0.png` .. `C<XX>-HGUARD-7.png` | `64×64` | `16×16` | Frames `0..3` move right; `4..7` move left |
 | **Vertical Guardians** | `C<XX>-VGUARD-0.png` .. `C<XX>-VGUARD-3.png` | `64×64` | `16×16` | Used in Caverns `08`, `10`, `11`, `12`, `14`, `16`–`19` |
 | **Eugene (Cavern 04)** | `C04-EUGENE.png` | `64×64` | `16×16` | Eugene's Lair vertical boss |
 | **Kong Beast (Caverns 07, 11)** | `C07-KONG-0..3.png`, `C11-KONG-0..3.png` | `64×64` | `16×16` | `0..1` = standing on ledge; `2..3` = falling upside-down |
+| **Title Picture** | `TITLE-PICTURE.png` | `1024×256` | `256×64` | Top third of the title screen and of The Final Barrier (Cavern 19); black = transparent |
+| **Title Logo & Piano** | `TITLE-LOGO.png` | `1024×256` | `256×64` | Middle third of the title screen; the game lights the piano keys and draws HD Willy on top |
 | **Skylabs (Cavern 13)** | `C13-SKYLAB-0.png` .. `C13-SKYLAB-7.png` | `64×64` | `16×16` | `0` = falling intact; `1..7` = landing disintegration sequence |
 
 ---
@@ -48,8 +55,22 @@ The custom 3D Phong-shaded sprite generators live in `Python/Generate/` and save
 # Regenerate Miner Willy (WILLY-0..7)
 python3 Python/Generate/generate_realistic_willy.py
 
-# Regenerate Tracked CRT Robot Guardians (C00, C03, C08, C11, C16, C18)
+# Regenerate Tracked CRT Robot Guardians (C00, C07, C11, C16 HGUARD; C16 VGUARD)
 python3 Python/Generate/generate_realistic_robot.py
+
+# Regenerate Silver Skylab (C13), Purple Jellyfish (C17 VGUARD), Ice Resurfacer (C18 HGUARD),
+# Scorpion (C15), Seal with Spinning Ball (C03), Yellow/Orange Ball (C18 VGUARD) and Green Ball (C17 HGUARD)
+python3 Python/Generate/generate_skylab_jelly_zamboni_scorpion_seal.py
+
+# Regenerate smooth WALL & CONV tiles (all caverns), PORTAL / PORTAL-OPEN (all caverns)
+# and the Golden Switches (C07, C11, C15 EXTRA + flipped EXTRA-ON)
+python3 Python/Generate/generate_tiles_portals_switches.py
+
+# Regenerate the Hi-Res title picture (title screen + top of The Final Barrier)
+python3 Python/Generate/generate_title_picture.py
+
+# Regenerate the Hi-Res title logo, PRESS ENTER text and piano keyboard (title screen middle third)
+python3 Python/Generate/generate_title_logo.py
 
 # Regenerate Waddling Emperor Penguin (C01-HGUARD-0..7)
 python3 Python/Generate/generate_realistic_penguin.py

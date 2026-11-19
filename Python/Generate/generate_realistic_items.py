@@ -418,30 +418,82 @@ def render_3d_box() -> Image.Image:
 
 
 # ---------------------------------------------------------------------------
-# 3. C07 & C11: Realistic 3D Curved Ripe Banana (Kong Beast Caverns)
+# 3. C07 & C11: Realistic 3D Half-Peeled Ripe Banana (Kong Beast Caverns)
 # ---------------------------------------------------------------------------
 def render_banana() -> Image.Image:
     S, xx, yy, zbuf, rgb, alpha, light, half_v, noise = _make_canvas(807)
 
-    # Parametric crescent arc for a plump, realistic Cavendish banana spanning the full 32x32 sprite!
-    # Arc center at (-24, 212) with radius R_arc = 194, sweeping from -82 deg (top-left stem) to +7 deg (bottom-right tip)
-    arc_cx, arc_cy = -24.0, 212.0
+    # 1. Exposed Creamy-Ivory Banana Fruit Flesh emerging from the top half of the peel (y = 14..148)
+    # Slightly curved inner fruit cylinder with soft transverse fruit ridges & rounded conical tip
+    for seg_i in range(18):
+        t_f = seg_i / 17.0
+        # Curves gently from top tip (108, 20) down into the peel waist (138, 138)
+        ang_f = math.radians(-62.0 + t_f * 46.0)
+        fx = 42.0 + math.cos(ang_f) * 104.0
+        fy = 114.0 + math.sin(ang_f) * 108.0
+        # Taper towards the rounded top tip of the exposed banana fruit
+        r_f = 13.0 + 18.0 * (math.sin((0.15 + t_f * 0.85) * math.pi * 0.65))
+        # Subtle creamy-ivory flesh color with faint warm fruit striation
+        flesh_col = (252.0, 244.0, 204.0) if (seg_i & 1) == 0 else (246.0, 236.0, 190.0)
+        _draw_ellipsoid(
+            xx, yy, zbuf, rgb, alpha, light, half_v, noise,
+            fx, fy, 18.0, r_f, r_f * 0.92, 24.0,
+            flesh_col, 0.28, 16.0, 0.025, bevel_dark=0.38,
+        )
+
+    # 2. Three Curled Golden-Yellow Peel Flaps draping outward and downward around the middle waist!
+    # Left curled peel flap (curls out to the left from the waist at (120, 126) -> (28, 148) -> tip (16, 178))
+    left_flap_pts = [
+        (118.0, 130.0, 68.0, 124.0, 22.0, 19.0, 16.0, (248.0, 208.0, 34.0)),
+        (68.0, 124.0, 30.0, 146.0, 24.0, 16.0, 12.5, (254.0, 218.0, 42.0)),
+        (30.0, 146.0, 18.0, 178.0, 26.0, 12.5, 6.5, (232.0, 182.0, 26.0)),
+    ]
+    for x0, y0, x1, y1, cz_p, r0, r1, p_col in left_flap_pts:
+        _draw_capsule(
+            xx, yy, zbuf, rgb, alpha, light, half_v, noise,
+            x0, y0, x1, y1, cz_p, r0, r1, 18.0, p_col, 0.48, 26.0, 0.02, bevel_dark=0.48,
+        )
+    # Pale creamy inner lining visible along the upper curve of the left peel flap
+    _draw_capsule(
+        xx, yy, zbuf, rgb, alpha, light, half_v, noise,
+        108.0, 122.0, 42.0, 132.0, 34.0, 9.5, 6.5, 10.0, (248.0, 238.0, 188.0), 0.25, 14.0, 0.02, bevel_dark=0.30,
+    )
+
+    # Right/Back curled peel flap (curls out to the top-right from the waist at (150, 122) -> (214, 96) -> tip (238, 122))
+    right_flap_pts = [
+        (146.0, 126.0, 198.0, 98.0, 14.0, 18.0, 15.0, (245.0, 204.0, 32.0)),
+        (198.0, 98.0, 232.0, 114.0, 16.0, 15.0, 11.0, (252.0, 214.0, 38.0)),
+        (232.0, 114.0, 240.0, 142.0, 18.0, 11.0, 6.0, (224.0, 174.0, 24.0)),
+    ]
+    for x0, y0, x1, y1, cz_p, r0, r1, p_col in right_flap_pts:
+        _draw_capsule(
+            xx, yy, zbuf, rgb, alpha, light, half_v, noise,
+            x0, y0, x1, y1, cz_p, r0, r1, 16.0, p_col, 0.48, 26.0, 0.02, bevel_dark=0.48,
+        )
+    # Pale creamy inner lining visible on the right peel flap
+    _draw_capsule(
+        xx, yy, zbuf, rgb, alpha, light, half_v, noise,
+        154.0, 118.0, 204.0, 98.0, 24.0, 8.5, 5.5, 8.0, (248.0, 238.0, 188.0), 0.25, 14.0, 0.02, bevel_dark=0.30,
+    )
+
+    # 3. Intact Lower Golden-Yellow Banana Peel Jacket encasing the lower half of the banana (y = 122..246)
+    arc_cx, arc_cy = -18.0, 206.0
     dx = xx - arc_cx
     dy = yy - arc_cy
     ang_map = np.arctan2(dy, dx)
     r_map = np.sqrt(dx * dx + dy * dy + 1e-6)
 
-    theta_min = math.radians(-82.0)
-    theta_max = math.radians(7.0)
+    theta_min = math.radians(-26.0)
+    theta_max = math.radians(11.0)
     t_spine = np.clip((ang_map - theta_min) / (theta_max - theta_min), 0.0, 1.0)
     spine_ang = theta_min + t_spine * (theta_max - theta_min)
-    R_arc = 194.0
+    R_arc = 182.0
     spine_x = arc_cx + np.cos(spine_ang) * R_arc
     spine_y = arc_cy + np.sin(spine_ang) * R_arc
 
-    # Banana thickness profile: plump in the middle (r=44), tapering smoothly to stem (r=11) and tip (r=10)
-    profile = np.maximum(0.0, np.sin(t_spine * math.pi)) ** 0.72
-    rad_map = 10.0 + 36.0 * profile
+    # Wide at the open waist (t=0 -> r=38), tapering down to the dark blossom nib at the bottom (t=1 -> r=11)
+    profile = np.cos(t_spine * math.pi * 0.46) ** 0.75
+    rad_map = 10.5 + 31.0 * profile
 
     dist_to_spine = np.sqrt((xx - spine_x) ** 2 + (yy - spine_y) ** 2 + 1e-6)
     d_norm = dist_to_spine / rad_map
@@ -454,33 +506,19 @@ def render_banana() -> Image.Image:
         nx_v = (xx[my, mx] - spine_x[my, mx]) / rad_map[my, mx]
         ny_v = (yy[my, mx] - spine_y[my, mx]) / rad_map[my, mx]
 
-        # Subtle longitudinal facet ridges typical of a real 5-sided banana peel
         signed_r = (r_map[my, mx] - R_arc) / rad_map[my, mx]
-        ridge = np.sin(signed_r * math.pi * 2.5) * 0.14
+        ridge = np.sin(signed_r * math.pi * 2.5) * 0.15
         nx_v = np.clip(nx_v + ridge, -1.0, 1.0)
 
-        z_v = 16.0 + 34.0 * nz_v
+        z_v = 28.0 + 34.0 * nz_v
         edge_dist = 1.0 - dn_v
 
-        # Realistic colour gradient along the banana:
-        # Stem (t < 0.12): fresh olive-green -> Woody dark brown cut tip (t < 0.045)
-        # Main body (0.12..0.91): rich sunny golden yellow with warm amber shadow
-        # Blossom tip (t > 0.93): dark brown-black nib
         r_c = np.full_like(ts_v, 254.0)
-        g_c = np.full_like(ts_v, 216.0)
-        b_c = np.full_like(ts_v, 36.0)
+        g_c = np.full_like(ts_v, 214.0)
+        b_c = np.full_like(ts_v, 34.0)
 
-        # Greenish neck near stem
-        green_t = np.clip((0.18 - ts_v) / 0.14, 0.0, 1.0)
-        r_c = r_c * (1.0 - green_t) + 154.0 * green_t
-        g_c = g_c * (1.0 - green_t) + 198.0 * green_t
-        b_c = b_c * (1.0 - green_t) + 44.0 * green_t
-
-        # Dark woody cut stem end & blossom tip
-        dark_t = np.maximum(
-            np.clip((0.055 - ts_v) / 0.045, 0.0, 1.0),
-            np.clip((ts_v - 0.935) / 0.055, 0.0, 1.0),
-        )
+        # Dark brown blossom tip at the very bottom (t > 0.88)
+        dark_t = np.clip((ts_v - 0.88) / 0.11, 0.0, 1.0)
         r_c = r_c * (1.0 - dark_t) + 74.0 * dark_t
         g_c = g_c * (1.0 - dark_t) + 50.0 * dark_t
         b_c = b_c * (1.0 - dark_t) + 26.0 * dark_t
@@ -489,7 +527,7 @@ def render_banana() -> Image.Image:
         hx, hy, hz = half_v
         ndotl = np.maximum(0.0, nx_v * lx + ny_v * ly + nz_v * lz)
         ndoth = np.maximum(0.0, nx_v * hx + ny_v * hy + nz_v * hz)
-        spec = (ndoth ** 26.0) * 0.50
+        spec = (ndoth ** 26.0) * 0.52
         rim = ((1.0 - nz_v) ** 2.4) * 0.16
         bevel = np.clip((0.13 - edge_dist) / 0.13, 0.0, 1.0)
         shade = (0.32 + 0.68 * ndotl + rim + noise[my, mx] * 0.018) * (1.0 - 0.52 * bevel)
@@ -499,7 +537,17 @@ def render_banana() -> Image.Image:
         rgb[my, mx, 1] = np.clip(g_c * shade + 255.0 * spec, 0.0, 255.0)
         rgb[my, mx, 2] = np.clip(b_c * shade + 255.0 * spec, 0.0, 255.0)
         zbuf[my, mx] = z_v
-        alpha[my, mx] = np.clip(edge_dist * 24.0, 0.0, 1.0)
+        alpha[my, mx] = np.maximum(alpha[my, mx], np.clip(edge_dist * 24.0, 0.0, 1.0))
+
+    # 4. Front Curled Peel Flap (arches forward and down over the front of the waist so you clearly see all 3 peeled petals!)
+    _draw_capsule(
+        xx, yy, zbuf, rgb, alpha, light, half_v, noise,
+        136.0, 132.0, 124.0, 174.0, 58.0, 18.0, 13.0, 16.0, (255.0, 222.0, 48.0), 0.55, 28.0, 0.02, bevel_dark=0.45,
+    )
+    _draw_capsule(
+        xx, yy, zbuf, rgb, alpha, light, half_v, noise,
+        124.0, 174.0, 108.0, 198.0, 62.0, 13.0, 6.5, 14.0, (238.0, 190.0, 28.0), 0.50, 26.0, 0.02, bevel_dark=0.45,
+    )
 
     return _finalize_32(rgb, alpha, (8, 8, 248, 248))
 

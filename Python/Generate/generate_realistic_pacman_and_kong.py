@@ -39,9 +39,9 @@ def _render_pacman_frame(
     cx, cy = 128.0, 128.0
     R = 116.0  # Spans y = 12..244 -> cropped (8..248) fills the entire 64x64 height (0..63)!
 
-    # 4-phase arcade chomping cycle (half-angle of mouth wedge in degrees):
-    # step 0: nearly closed (7 deg), step 1: medium open (26 deg), step 2: wide open (46 deg), step 3: medium open (24 deg)
-    mouth_half_deg = [7.0, 26.0, 46.0, 24.0][step & 3]
+    # Gentle 4-phase arcade chomping cycle (half-angle of mouth wedge in degrees):
+    # Only 9 degrees between adjacent steps (10 -> 19 -> 28 -> 19) so the mouth glides open/shut smoothly without strobing!
+    mouth_half_deg = [10.0, 19.0, 28.0, 19.0][step & 3]
     mouth_rad = math.radians(mouth_half_deg)
 
     dx = (xx - cx) / R

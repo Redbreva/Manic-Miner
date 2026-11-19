@@ -54,6 +54,11 @@ def _blend(c1: tuple[int, int, int], c2: tuple[int, int, int], t: float) -> tupl
     )
 
 
+def _switch_is_flipped(pix_8: bytes) -> bool:
+    """A flipped switch has its bottom rows rewritten to 0x08, 0x06, 0x06 (lever swung to the right)."""
+    return len(pix_8) == 8 and pix_8[5] == 0x08 and pix_8[6] == 0x06 and pix_8[7] == 0x06
+
+
 def _bit_count(b: int) -> int:
     return bin(b & 0xFF).count("1")
 
@@ -165,7 +170,12 @@ class HiResArtBank:
             return surf
 
         t_name = _TILE_NAMES[kind] if 1 <= kind <= 7 else ""
-        loaded = _load_png(f"C{cavern_idx:02d}-{t_name}", (32, 32)) if t_name else None
+        loaded = None
+        if kind == 7 and _switch_is_flipped(pix_8):
+            # Kong Beast switch hit by Willy: use the lever-swung-right artwork if present
+            loaded = _load_png(f"C{cavern_idx:02d}-EXTRA-ON", (32, 32))
+        if loaded is None:
+            loaded = _load_png(f"C{cavern_idx:02d}-{t_name}", (32, 32)) if t_name else None
         if loaded is not None:
             if kind == 2:
                 # Crumbling floor: crop proportionally from top as rows disappear
@@ -335,6 +345,18 @@ class HiResArtBank:
     # ------------------------------------------------------------------
     # Collectible Items (32x32 HD — distinct per cavern!)
     # ------------------------------------------------------------------
+
+    def get_title_picture(self) -> pygame.Surface | None:
+        """1024x256 Hi-Res title picture (also the top third of The Final Barrier); black areas transparent."""
+        if not hasattr(self, "_title_picture"):
+            self._title_picture = _load_png("TITLE-PICTURE", (1024, 256))
+        return self._title_picture
+
+    def get_title_logo(self) -> pygame.Surface | None:
+        """1024x256 Hi-Res middle third of the title screen (logo, PRESS ENTER, piano keyboard)."""
+        if not hasattr(self, "_title_logo"):
+            self._title_logo = _load_png("TITLE-LOGO", (1024, 256))
+        return self._title_logo
 
     def get_item_sprite(self, cavern_idx: int, attr: int) -> pygame.Surface:
         color_idx = attr & 0x07

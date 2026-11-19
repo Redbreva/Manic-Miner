@@ -146,7 +146,7 @@ def _render_penguin_frame(step: int, facing_left: bool) -> Image.Image:
     # 4-phase waddle stride & gentle body sway
     waddle_phases = [1.0, 0.25, -1.0, -0.25]
     stride = waddle_phases[step & 3]
-    bob = -2.0 if (step & 1) == 1 else 1.5
+    bob = 0.0
     body_tilt = stride * 0.045  # subtle forward/back lean while waddling
 
     # 1. Back Flipper (cz = -22, swings opposite to front flipper)

@@ -26,6 +26,9 @@ struct ManicMinerApp {
     spec_rgba: Vec<u8>,
     spec_tex: Option<egui::TextureHandle>,
     hires_tex: Option<egui::TextureHandle>,
+    title_tex: Option<egui::TextureHandle>,
+    logo_tex: Option<egui::TextureHandle>,
+    title_willy_tex: Option<(usize, egui::TextureHandle)>,
     life_tex: Option<(usize, egui::TextureHandle)>,
 }
 
@@ -37,6 +40,9 @@ impl ManicMinerApp {
             spec_rgba: vec![0; WIDTH * HEIGHT * 4],
             spec_tex: None,
             hires_tex: None,
+            title_tex: None,
+            logo_tex: None,
+            title_willy_tex: None,
             life_tex: None,
         }
     }
@@ -271,6 +277,83 @@ impl eframe::App for ManicMinerApp {
                                         egui::Color32::WHITE,
                                     );
                                 }
+                            }
+                        }
+                    }
+
+                    // Title screen: Hi-Res picture over the top third (black areas stay transparent)
+                    if self.game.is_title_screen() {
+                        if self.title_tex.is_none() {
+                            if let Some(pic) = self.game.hires_art.get_title_picture() {
+                                let img = egui::ColorImage::from_rgba_unmultiplied([pic.w, pic.h], &pic.data);
+                                self.title_tex =
+                                    Some(ctx.load_texture("title_picture", img, egui::TextureOptions::LINEAR));
+                            }
+                        }
+                        if let Some(ref tex) = self.title_tex {
+                            let pic_rect =
+                                egui::Rect::from_min_size(egui::pos2(ox, oy), egui::vec2(sw, sh * (64.0 / 192.0)));
+                            painter.image(
+                                tex.id(),
+                                pic_rect,
+                                egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
+                                egui::Color32::WHITE,
+                            );
+                        }
+
+                        // Middle third: Hi-Res logo, PRESS ENTER and piano keyboard
+                        if self.logo_tex.is_none() {
+                            if let Some(logo) = self.game.hires_art.get_title_logo() {
+                                let img = egui::ColorImage::from_rgba_unmultiplied([logo.w, logo.h], &logo.data);
+                                self.logo_tex = Some(ctx.load_texture("title_logo", img, egui::TextureOptions::LINEAR));
+                            }
+                        }
+                        if let Some(ref tex) = self.logo_tex {
+                            let third = sh * (64.0 / 192.0);
+                            let logo_rect = egui::Rect::from_min_size(egui::pos2(ox, oy + third), egui::vec2(sw, third));
+                            painter.image(
+                                tex.id(),
+                                logo_rect,
+                                egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
+                                egui::Color32::WHITE,
+                            );
+                            // Piano keys lit by the tune (lower half of each key whose paper colour changed)
+                            for k in 0..32 {
+                                let a = self.game.display.attrs[0x1E0 + k];
+                                if a != 56 {
+                                    let (_, paper) = self.game.display.attr_colors(a);
+                                    let kr = egui::Rect::from_min_size(
+                                        egui::pos2(ox + k as f32 * cell_w, oy + 15.0 * cell_h),
+                                        egui::vec2(cell_w * 30.0 / 32.0, cell_h),
+                                    );
+                                    painter.rect_filled(
+                                        kr,
+                                        0.0,
+                                        egui::Color32::from_rgba_unmultiplied(paper[0], paper[1], paper[2], 190),
+                                    );
+                                }
+                            }
+                            // HD Miner Willy in place of the Lo-Res one (col 29, y 72)
+                            let wf = self.game.title_willy_frame & 7;
+                            let need = self.title_willy_tex.as_ref().map(|(f, _)| *f != wf).unwrap_or(true);
+                            if need {
+                                if let Some(ws) = self.game.hires_art.get_willy(wf) {
+                                    let img = egui::ColorImage::from_rgba_unmultiplied([64, 64], &ws.data);
+                                    let t = ctx.load_texture("title_willy", img, egui::TextureOptions::LINEAR);
+                                    self.title_willy_tex = Some((wf, t));
+                                }
+                            }
+                            if let Some((_, ref wt)) = self.title_willy_tex {
+                                let wr = egui::Rect::from_min_size(
+                                    egui::pos2(ox + 29.0 * cell_w, oy + 9.0 * cell_h),
+                                    egui::vec2(cell_w * 2.0, cell_h * 2.0),
+                                );
+                                painter.image(
+                                    wt.id(),
+                                    wr,
+                                    egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
+                                    egui::Color32::WHITE,
+                                );
                             }
                         }
                     }

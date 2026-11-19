@@ -144,8 +144,8 @@ def _render_robot_frame(
     track_rubber = (28.0, 32.0, 38.0)
     wheel_steel = (140.0, 152.0, 165.0)
 
-    # Subtle suspension bob while rolling
-    bob = -1.5 if (step & 1) == 1 else 1.0
+    # Keep head & torso vertically steady while rolling on tracks (eliminates vertical jitter)
+    bob = 0.0
     dir_sign = -1.0 if facing_left else 1.0
 
     # 1. Antenna mast & glowing red orb at top (reaches y=4 -> row 0!)
@@ -269,11 +269,9 @@ def main() -> None:
     # Robot caverns and their torso accent colors (C00 = template teal, others cavern-themed)
     robot_caverns = {
         0: (32.0, 118.0, 98.0),    # Central Cavern: classic template teal
-        3: (110.0, 145.0, 38.0),   # Abandoned Uranium Workings: olive/uranium green
         7: (42.0, 108.0, 165.0),   # Miner Willy meets the Kong Beast: steel blue
         11: (135.0, 52.0, 145.0),  # Return of Alien Kong: alien purple
         16: (175.0, 115.0, 38.0),  # The Warehouse: industrial amber
-        18: (168.0, 48.0, 48.0),   # Solar Power Generator: solar crimson
     }
 
     c00_frames: list[Image.Image] = []
@@ -288,8 +286,10 @@ def main() -> None:
                 c00_frames.append(im)
         print(f"Generated 8 tracked CRT robot frames for Cavern {cav_idx:02d}")
 
-    # Also update vertical robot guardians in C08, C11, C16, C18 if present
-    for cav_idx, col in ((8, (32.0, 118.0, 98.0)), (11, (135.0, 52.0, 145.0)), (16, (175.0, 115.0, 38.0)), (18, (168.0, 48.0, 48.0))):
+    # Vertical robot guardian only exists in C16 (The Warehouse).
+    # C08-VGUARD (Amoebatron) comes from generate_spider_amoeba_eyes.py; C03/C18 come from
+    # generate_skylab_jelly_zamboni_scorpion_seal.py; C11 has no vertical guardian.
+    for cav_idx, col in ((16, (175.0, 115.0, 38.0)),):
         for f in range(4):
             im = _render_robot_frame(f, False, torso_col=col)
             out_path = os.path.join(hi_dir, f"C{cav_idx:02d}-VGUARD-{f}.png")

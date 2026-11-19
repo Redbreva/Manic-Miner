@@ -153,8 +153,8 @@ def _render_emu_frame(step: int, facing_left: bool) -> Image.Image:
     # and long tarsometatarsus down to 3 strong forward toes.
     stride_phases = [1.0, 0.28, -1.0, -0.28]
     s_val = stride_phases[step & 3]
-    bob = -2.5 if (step & 1) == 1 else 1.5
-    neck_sway = s_val * 3.5
+    bob = 0.0
+    neck_sway = s_val * 2.5
 
     # 1. Articulated Ratite Legs (Back leg cz=-16, Front leg cz=+20)
     for is_front, leg_s, cz_leg in ((False, -s_val, -16.0), (True, s_val, 20.0)):
@@ -434,7 +434,7 @@ def _render_toilet_frame(step: int, facing_left: bool) -> Image.Image:
     flap_rad = math.radians(flap_angles_deg[step & 3])
     stride_phases = [1.0, 0.25, -1.0, -0.25]
     stride = stride_phases[step & 3]
-    bob = -2.0 if (step & 1) == 1 else 1.5
+    bob = 0.0
 
     # 1. Chrome Flush Pipe & Rear S-Trap Plumbing
     draw_capsule(74.0, 114.0 + bob, 74.0, 148.0 + bob, 4.0, 9.5, 9.5, 10.0, chrome_metal, 0.85, 56.0)

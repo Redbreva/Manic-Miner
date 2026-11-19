@@ -71,6 +71,7 @@ class ManicMinerGame:
         self.tune_idx = 0
         self.tune_timer = 0.0
         self.active_piano_keys: list[int] = []
+        self.title_willy_frame = 1
         self.banner_idx = 0
         self.banner_timer = 0.0
 
@@ -158,6 +159,7 @@ class ManicMinerGame:
         self.display.clear(0)
         self.display.pixels[0:4096] = data.TITLE_SCREEN_TOP
         self.display.draw_sprite(self.display.pixels, 29, 72, data.WILLY_SPRITES[1], False)
+        self.title_willy_frame = 1
         # Top third attributes come from The Final Barrier's layout
         self.display.attrs[0:256] = data.CAVERNS[19][0:256]
         self.display.attrs[256:768] = data.BOTTOM_ATTRIBUTES
@@ -252,6 +254,11 @@ class ManicMinerGame:
             left_col = raw[off + 5] & 0x1F
             right_col = raw[off + 6] & 0x1F
             self.h_guardians.append([g_attr, g_off, g_frame, left_col, right_col])
+        if self.cavern_idx == 18:
+            # Solar Power Generator: the original data lets the three right-hand guardians patrol past the
+            # left end of their ledges (cols 22/23); stop them at the ledge end (col 24) instead.
+            for g in self.h_guardians[:3]:
+                g[3] = max(g[3], 24)
 
         self.eugene_or_kong_status = raw[0x2DB]
         self.multi_use_coord = raw[0x2DC]
@@ -410,6 +417,7 @@ class ManicMinerGame:
             self.display.print_message(0, 19, msg)
             frame = (self.banner_idx & 0x06) >> 1
             self.display.draw_sprite(self.display.pixels, 29, 72, data.WILLY_SPRITES[frame], False)
+            self.title_willy_frame = frame
             self.banner_idx += 1
             if self.banner_idx >= 224:
                 self.start_new_game(demo=True)
@@ -1217,6 +1225,29 @@ class ManicMinerGame:
 
     def render_hires_playfield(self, target: pygame.Surface, rect: pygame.Rect) -> None:
         """Render the multi-colour Hi-Res playfield (top 16 rows) and extra lives."""
+        if self.hires_mode and self.state in (GameState.TITLE_TUNE, GameState.TITLE_BANNER):
+            # Title screen: Hi-Res picture over the top third (black areas stay transparent)
+            third_h = int(round(rect.height * (64.0 / 192.0)))
+            pic = self.hires_art.get_title_picture()
+            if pic is not None:
+                target.blit(pygame.transform.smoothscale(pic, (rect.width, third_h)), (rect.left, rect.top))
+            logo = self.hires_art.get_title_logo()
+            if logo is not None:
+                panel = logo.copy()
+                # Piano keys lit by the tune: tint the lower half of each key whose paper colour changed
+                from spectrum import SPECTRUM_PALETTE
+                for k in range(32):
+                    a = self.display.attrs[0x1E0 + k]
+                    if a != 56:
+                        c = SPECTRUM_PALETTE[((a >> 3) & 7) | (8 if a & 0x40 else 0)]
+                        tint = pygame.Surface((30, 32))
+                        tint.fill((int(c[0]), int(c[1]), int(c[2])))
+                        panel.blit(tint, (k * 32, 224), special_flags=pygame.BLEND_MULT)
+                # HD Miner Willy in place of the Lo-Res one (col 29, y 72)
+                w_surf = self.hires_art.get_willy_sprite(self.title_willy_frame, data.WILLY_SPRITES[self.title_willy_frame])
+                panel.blit(w_surf, (29 * 32, 32))
+                target.blit(pygame.transform.smoothscale(panel, (rect.width, third_h)), (rect.left, rect.top + third_h))
+            return
         if not self.hires_mode or self.state not in (
             GameState.PLAYING,
             GameState.PAUSED,
@@ -1245,22 +1276,35 @@ class ManicMinerGame:
 
         # Cavern 19 (The Final Barrier): keep the sky/house backdrop in top third
         if self.cavern_idx == 19:
-            top_surf = pygame.transform.scale(self.display._surface.subsurface((0, 0, 256, 64)), (1024, 256))
-            canvas.blit(top_surf, (0, 0))
+            pic = self.hires_art.get_title_picture()
+            if pic is not None:
+                canvas.blit(pic, (0, 0))
+            else:
+                top_surf = pygame.transform.scale(self.display._surface.subsurface((0, 0, 256, 64)), (1024, 256))
+                canvas.blit(top_surf, (0, 0))
 
         # Draw 32x32 HD tiles
         for idx in range(512):
             attr = self.empty_attr[idx]
             if attr == bg_attr:
                 continue
-            kind = 1
+            kind = 0
             for k in range(1, 8):
                 if self.tile_attrs[k] == attr:
                     kind = k
                     break
             row = idx >> 5
             col = idx & 31
-            if kind in (2, 4):
+            if self.cavern_idx == 19 and idx < 256:
+                # The Final Barrier's top third is the title-screen picture: only draw an HD tile where the
+                # cell really holds that tile's graphic, otherwise let the picture backdrop show through
+                live = bytes(self.empty_screen[screen_offset(col, row * 8 + py)] for py in range(8))
+                if kind == 0 or live != bytes(self.tile_pixels[kind]):
+                    continue
+            if kind == 0:
+                kind = 1
+            if kind in (2, 4, 7):
+                # Crumbling floors, conveyors and switches change on screen, so read their live pixels
                 pix_8 = bytes(self.empty_screen[screen_offset(col, row * 8 + py)] for py in range(8))
             else:
                 pix_8 = self.tile_pixels[kind]
@@ -1290,9 +1334,8 @@ class ManicMinerGame:
             canvas.blit(i_surf, (item[3] * 32, item[2] * 32))
 
         # Horizontal Guardians (64x64 HD with smooth sub-cell motion)
-        for g_attr, g_off, frame in self.hires_guardian_iter():
-            g_surf = self.hires_art.get_guardian_sprite(self.cavern_idx, g_attr, frame)
-            sub_x = (frame & 3) * 8
+        for g_attr, g_off, sub_x, anim_frame in self.hires_guardian_iter():
+            g_surf = self.hires_art.get_guardian_sprite(self.cavern_idx, g_attr, anim_frame)
             canvas.blit(g_surf, ((g_off & 31) * 32 + sub_x, (g_off >> 5) * 32))
 
         # Vertical Guardians / Skylabs (64x64 HD)
@@ -1302,9 +1345,9 @@ class ManicMinerGame:
                 v_surf = self.hires_art.get_guardian_sprite(self.cavern_idx, v[0], frame, is_skylab=True)
                 canvas.blit(v_surf, (v[3] * 32, v[2] * 4))
         elif self.cavern_idx >= 8 and self.cavern_idx != 13:
+            v_anim = (self.game_clock >> 3) & 3
             for v in self.v_guardians:
-                frame = v[1] & 3
-                v_surf = self.hires_art.get_guardian_sprite(self.cavern_idx, v[0], frame, is_vguard=True)
+                v_surf = self.hires_art.get_guardian_sprite(self.cavern_idx, v[0], v_anim, is_vguard=True)
                 canvas.blit(v_surf, (v[3] * 32, (v[2] & 0x7F) * 4))
 
         # Eugene (Cavern 4, 64x64 HD)
@@ -1328,9 +1371,14 @@ class ManicMinerGame:
 
         # Miner Willy (64x64 HD with smooth sub-cell walking)
         if not self.is_demo:
-            sprite_idx = (4 if (self.willy_flags & 1) else 0) + (self.willy_frame & 3)
+            facing_left = (self.willy_flags & 1) != 0
+            w_col = self.willy_attr_off & 31
+            w_sub = self.willy_frame & 3
+            w_total = w_col * 4 + w_sub
+            w_step = (((128 - w_total) >> 1) & 3) if facing_left else ((w_total >> 1) & 3)
+            sprite_idx = (4 if facing_left else 0) + w_step
             w_surf = self.hires_art.get_willy_sprite(sprite_idx, data.WILLY_SPRITES[sprite_idx])
-            wx = (self.willy_attr_off & 31) * 32 + (self.willy_frame & 3) * 8 - 8
+            wx = w_col * 32 + w_sub * 8 - 8
             wy = ((self.willy_y2 >> 1) & 0x7F) * 4
             canvas.blit(w_surf, (wx, wy))
 
@@ -1388,12 +1436,27 @@ class ManicMinerGame:
             return None
 
     def hires_guardian_iter(self):
-        use_frames_4_7 = self.cavern_idx not in (0, 1, 2, 3, 4, 5, 6, 9, 15)
         for g in self.h_guardians:
             if g[0] == 0:
                 continue
-            frame = g[2] | (4 if use_frames_4_7 else 0)
-            yield (g[0] & 0x7F, g[1], frame)
+            pos_frame = g[2]  # 0..3 when moving right, 7->6->5->4 when moving left
+            facing_left = pos_frame >= 4
+            col = g[1] & 0x1F
+            # In Manic Miner, when moving right (0..3), sub-cell offset is (pos_frame & 3) -> 0, 1, 2, 3.
+            # When moving left (7->6->5->4), the original 48K sprites in slots 7,6,5,4 are shifted
+            # at sub-cell offsets 3, 2, 1, 0 respectively — which is ALREADY (pos_frame & 3)!
+            sub = pos_frame & 3
+            sub_x = sub * 8
+            total_sub = col * 4 + sub
+            if facing_left:
+                # As the guardian moves left, total_sub decreases by 1 each step (e.g. 43 -> 42 -> 41 -> 40 -> 39...)
+                step = ((128 - total_sub) >> 1) & 3
+                anim_frame = 4 + step
+            else:
+                # As the guardian moves right, total_sub increases by 1 each step (e.g. 40 -> 41 -> 42 -> 43 -> 44...)
+                step = (total_sub >> 1) & 3
+                anim_frame = step
+            yield (g[0] & 0x7F, g[1], sub_x, anim_frame)
 
     def get_status_map(self) -> dict[str, str]:
         return {

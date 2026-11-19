@@ -111,6 +111,16 @@ impl HiResArtBank {
         self.load_cached(&format!("WILLY-{}", frame_idx & 7), 64, 64).cloned()
     }
 
+    /// 1024x256 Hi-Res title picture (also the top third of The Final Barrier); black areas transparent.
+    pub fn get_title_picture(&mut self) -> Option<RgbaSprite> {
+        self.load_cached("TITLE-PICTURE", 1024, 256).cloned()
+    }
+
+    /// 1024x256 Hi-Res middle third of the title screen (logo, PRESS ENTER, piano keyboard).
+    pub fn get_title_logo(&mut self) -> Option<RgbaSprite> {
+        self.load_cached("TITLE-LOGO", 1024, 256).cloned()
+    }
+
     pub fn get_item(&mut self, cavern_idx: usize) -> Option<RgbaSprite> {
         self.load_cached(&format!("C{cavern_idx:02}-ITEM"), 32, 32).cloned()
     }
@@ -171,6 +181,12 @@ impl HiResArtBank {
             }
             self.tile_dyn_cache.insert(key, out.clone());
             return Some(out);
+        }
+        if kind == 7 && pix_8[5] == 0x08 && pix_8[6] == 0x06 && pix_8[7] == 0x06 {
+            // Kong Beast switch hit by Willy (bottom rows rewritten): lever swung to the right
+            if let Some(s) = self.load_cached(&format!("C{cavern_idx:02}-EXTRA-ON"), 32, 32) {
+                return Some(s.clone());
+            }
         }
         self.load_cached(&format!("C{cavern_idx:02}-{t_name}"), 32, 32).cloned()
     }
