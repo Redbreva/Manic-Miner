@@ -148,16 +148,18 @@ impl HiResArtBank {
             let base = self.load_cached(&format!("C{cavern_idx:02}-{t_name}"), 32, 32)?.clone();
             let mut out = RgbaSprite::new(32, 32);
             if kind == 2 {
-                let active_rows = pix_8.iter().filter(|&&b| b != 0).count();
-                if active_rows == 8 {
-                    out = base;
-                } else if active_rows > 0 {
-                    let h = active_rows * 4;
-                    let y_dst_start = 32 - h;
-                    for y in 0..h {
-                        let src_row = &base.data[y * 32 * 4..(y + 1) * 32 * 4];
-                        let dst_off = (y_dst_start + y) * 32 * 4;
-                        out.data[dst_off..dst_off + 32 * 4].copy_from_slice(src_row);
+                // Crumbling floor: each crumble step moves the bitmap down one row (empty rows appear at the
+                // top), so shift the HD tile down by 4 px per empty leading row and clip it at the cell bottom.
+                if let Some(drop) = pix_8.iter().position(|&b| b != 0) {
+                    if drop == 0 {
+                        out = base;
+                    } else {
+                        let shift = drop * 4;
+                        for y in 0..(32 - shift) {
+                            let src_row = &base.data[y * 32 * 4..(y + 1) * 32 * 4];
+                            let dst_off = (y + shift) * 32 * 4;
+                            out.data[dst_off..dst_off + 32 * 4].copy_from_slice(src_row);
+                        }
                     }
                 }
             } else {

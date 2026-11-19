@@ -178,13 +178,16 @@ class HiResArtBank:
             loaded = _load_png(f"C{cavern_idx:02d}-{t_name}", (32, 32)) if t_name else None
         if loaded is not None:
             if kind == 2:
-                # Crumbling floor: crop proportionally from top as rows disappear
-                active_rows = sum(1 for b in pix_8 if b != 0)
-                if active_rows < 8:
+                # Crumbling floor: each crumble step moves the bitmap down one row (empty rows appear at the
+                # top), so shift the HD tile down by 4 px per empty leading row and clip it at the cell bottom.
+                if not any(pix_8):
                     out = pygame.Surface((32, 32), pygame.SRCALPHA)
-                    h = active_rows * 4
-                    if h > 0:
-                        out.blit(loaded, (0, 32 - h), (0, 0, 32, h))
+                    self._tile_cache[key] = out
+                    return out
+                drop = next(i for i, b in enumerate(pix_8) if b != 0)
+                if drop > 0:
+                    out = pygame.Surface((32, 32), pygame.SRCALPHA)
+                    out.blit(loaded, (0, drop * 4), (0, 0, 32, 32 - drop * 4))
                     self._tile_cache[key] = out
                     return out
             elif kind == 4:

@@ -62,7 +62,7 @@ python3 Python/Generate/generate_realistic_robot.py
 # Scorpion (C15), Seal with Spinning Ball (C03), Yellow/Orange Ball (C18 VGUARD) and Green Ball (C17 HGUARD)
 python3 Python/Generate/generate_skylab_jelly_zamboni_scorpion_seal.py
 
-# Regenerate smooth WALL & CONV tiles (all caverns), PORTAL / PORTAL-OPEN (all caverns)
+# Regenerate smooth FLOOR, CRUMB, WALL & CONV tiles (all caverns), PORTAL / PORTAL-OPEN (all caverns)
 # and the Golden Switches (C07, C11, C15 EXTRA + flipped EXTRA-ON)
 python3 Python/Generate/generate_tiles_portals_switches.py
 

@@ -2,6 +2,8 @@
 
 1. C00..C19-WALL.png        (32x32): the original 8x8 wall bitmap turned into a smooth bevelled relief,
                                      ink pattern raised over a textured paper-coloured base. Tiles seamlessly.
+1b. C00..C19-FLOOR.png / -CRUMB.png (32x32): solid stone ledges and dry, cracked crumbling floors made from the
+                                     original bitmaps (crumble pebbles = the original dots); tile horizontally.
 2. C00..C19-CONV.png        (32x32): conveyor belt relief from the original bitmap: glossy belt treads on top,
                                      metal rollers below. Wraps horizontally so the in-game scroll stays seamless.
 3. C00..C19-PORTAL.png      (64x64): the original 16x16 portal bitmap embossed in polished metal on a recessed
@@ -152,6 +154,62 @@ def render_wall(cav: int, attr: int, pix: bytes) -> Image.Image:
     base = base * (1.0 + 0.10 * grain[..., None]) * (1.0 - 0.55 * occl[..., None])
     rgb = phong(nx, ny, nz, base, spec=0.18 + 0.35 * cov, shin=24.0)
     return to_img(rgb, np.ones((R, R)), 32)
+
+
+# =================================================================================================
+# 1b. SOLID & CRUMBLING FLOORS
+# =================================================================================================
+def render_floor(cav: int, attr: int, pix: bytes, crumble: bool) -> Image.Image:
+    """Solid floor: a polished stone ledge - smooth relief of the Lo-Res pattern, bright worn lip along the
+    walking surface, rounded drips below.
+    Crumbling floor: the same shape family but dry, sandy and visibly broken - the top slab split into chunks
+    by dark cracks, its Lo-Res dots becoming loose pebbles - so it reads as fragile.
+    Paper stays transparent; tiles wrap horizontally."""
+    R, k = 128, 16
+    ink, paper, br = attr_cols(attr)
+    bm = bits8(pix)
+    ink_c = np.array([120, 126, 140], np.float32) if ink == 0 else mat(ink, True)
+    cov, hgt = relief(bm, k, sigma_px=5.5, wrap_x=True, wrap_y=False, lo=0.40, hi=0.60)
+    yy = np.arange(R, dtype=np.float32)[:, None] * np.ones((1, R), np.float32)
+    grain = noise((R, R), 0.9, 900 + cav + (50 if crumble else 0))
+    strata = noise((R, R), 6.0, 950 + cav)
+    if not crumble:
+        h = hgt + 0.04 * grain + 0.03 * strata
+        nx, ny, nz = normals(h, 30.0)
+        base = ink_c * (1.0 + 0.10 * grain + 0.08 * strata)[..., None]
+        base *= (1.05 - 0.30 * np.clip((yy - 28) / 72.0, 0, 1))[..., None]
+        lip = np.clip(1.0 - yy / 8.0, 0, 1) * cov
+        hi_c = np.minimum(ink_c * 1.3 + 60, 255)
+        base = base * (1 - 0.6 * lip[..., None]) + hi_c[None, None] * (0.6 * lip[..., None])
+        rgb = phong(nx, ny, nz, base, spec=0.5, shin=36.0)
+        alpha = cov
+    else:
+        sand = ink_c * 0.70 + np.array([236, 206, 156], np.float32) * 0.30
+        rng = np.random.default_rng(1200 + cav)
+        # Dark cracks splitting the top slab into chunks (+ a hairline branch), wrapping horizontally
+        crack = np.zeros((R, R), np.float32)
+        for cx0 in (30.0, 94.0):
+            x = cx0 + rng.uniform(-8, 8)
+            for y in range(0, 40):
+                x += rng.uniform(-2.2, 2.2)
+                for d in (-2, -1, 0, 1, 2):
+                    crack[y, int(round(x + d)) % R] = 1.0
+            bx, by = x, int(rng.integers(8, 20))
+            for y in range(by, by + 16):
+                bx += rng.uniform(0.8, 2.4)
+                crack[y, int(bx) % R] = 0.9
+                crack[y, int(bx + 1) % R] = 0.9
+        crack = np.clip(blur(crack, 0.9) * 1.6, 0, 1)
+        h = hgt * (1.0 - 0.9 * crack) + 0.12 * grain
+        nx, ny, nz = normals(h, 34.0)
+        base = sand * (1.0 + 0.20 * grain)[..., None]
+        base *= (1.0 - 0.18 * np.clip((yy - 28) / 72.0, 0, 1))[..., None]
+        pores = (noise((R, R), 1.4, 1300 + cav) > 0.6).astype(np.float32)
+        base *= (1.0 - 0.25 * pores[..., None])
+        base *= (1.0 - 0.85 * crack[..., None])
+        rgb = phong(nx, ny, nz, base, spec=0.10, shin=14.0, amb=0.45)
+        alpha = cov * (1.0 - 0.55 * crack)
+    return to_img(rgb, alpha, 32)
 
 
 # =================================================================================================
@@ -361,8 +419,15 @@ def main() -> None:
     os.makedirs(preview_dir, exist_ok=True)
 
     walls, convs, portals, opens, switches = [], [], [], [], []
+    floors: list[tuple[str, int, Image.Image]] = []
     for cav, raw in enumerate(data.CAVERNS):
         bg_paper = (raw[0x220] >> 3) & 7
+        for t_kind, t_name, flag in ((1, "FLOOR", False), (2, "CRUMB", True)):
+            f_attr, f_pix = tile_raw(raw, t_kind)
+            if any(f_pix):
+                im = render_floor(cav, f_attr, f_pix, flag)
+                im.save(os.path.join(hi_dir, f"C{cav:02d}-{t_name}.png"))
+                floors.append((t_name, cav, im))
         w_attr, w_pix = tile_raw(raw, 3)
         if any(w_pix):
             im = render_wall(cav, w_attr, w_pix)
@@ -386,7 +451,7 @@ def main() -> None:
         on = render_switch(cav, flipped=True)
         on.save(os.path.join(hi_dir, f"C{cav:02d}-EXTRA-ON.png"))
         switches += [im, on]
-    print(f"Saved {len(walls)} WALL, {len(convs)} CONV, {len(portals)} PORTAL + PORTAL-OPEN, 3 switch EXTRA + EXTRA-ON tiles")
+    print(f"Saved {sum(1 for f in floors if f[0] == 'FLOOR')} FLOOR, {sum(1 for f in floors if f[0] == 'CRUMB')} CRUMB, {len(walls)} WALL, {len(convs)} CONV, {len(portals)} PORTAL + PORTAL-OPEN, 3 switch EXTRA + EXTRA-ON tiles")
 
     # Preview: walls & conveyors (3x3 tiled to show seams), portals closed/open, switches
     sheet = Image.new("RGBA", (20 * 100, 100 * 2 + 140 * 2 + 100), (18, 22, 36, 255))
