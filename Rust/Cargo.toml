@@ -1,8 +1,8 @@
 [package]
 name = "manic_miner"
-version = "0.5.0"
+version = "0.6.0"
 edition = "2021"
-description = "ZX Spectrum Manic Miner - Standalone Rust Edition (v0.5)"
+description = "ZX Spectrum Manic Miner - Standalone Rust Edition (v0.6)"
 
 [dependencies]
 eframe = { version = "0.36", default-features = false, features = ["default_fonts", "glow"] }

@@ -100,15 +100,17 @@ python3 Python/Generate/generate_realistic_pacman_and_kong.py
 
 ---
 
-### 3. Regenerating the Sprite Comparison Sheet (`Python/sprite_comparison.png`)
+### 3. Regenerating the Comparison Sheets
 
-To rebuild `Python/sprite_comparison.png` so it displays every Original 48K sprite/tile next to its current Hi-Res PNG from `Python/assets/sprites_hires/`:
+To rebuild all three comparison sheets comparing Original 48K (`sprites_lores`), Archived Hi-Res (`sprites_hires_archive`), and current Hi-Res (`sprites_hires`):
 
 ```bash
 .venv/bin/python Python/Generate/generate_sprite_sheet.py
 ```
 
-- Output file: `Python/sprite_comparison.png`
+- `Python/sprite_comparison.png` — All 64×64 sprites (`Lo-Res | Archived | Hi-Res`), grouped by category
+- `Python/blocks_comparison.png` — All 32×32 blocks & items (`Lo-Res | Archived | Hi-Res`), grouped by tile type
+- `Python/levels_comparison.png` — All 20 caverns (`C00`–`C19`), one row per level with Archived Hi-Res (left) vs New Hi-Res (right)
 
 ---
 

@@ -437,7 +437,7 @@ fn main() -> eframe::Result<()> {
 
     let mut viewport = egui::ViewportBuilder::default()
         .with_inner_size([win_w, win_h])
-        .with_title("Manic Miner v0.5 — Hi-Res Edition");
+        .with_title("Manic Miner v0.6 — Hi-Res Edition");
     if let Some(ic) = icon {
         viewport = viewport.with_icon(std::sync::Arc::new(ic));
     }

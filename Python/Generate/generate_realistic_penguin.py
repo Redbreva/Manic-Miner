@@ -149,38 +149,37 @@ def _render_penguin_frame(step: int, facing_left: bool) -> Image.Image:
     bob = 0.0
     body_tilt = stride * 0.045  # subtle forward/back lean while waddling
 
-    # 1. Back Flipper (cz = -22, swings opposite to front flipper)
+    # 1. Back Flipper (cz = -26, swings opposite to front flipper)
     b_wing_ang = stride * 0.32 - 0.15
-    w_bx0, w_by0 = 122.0, 96.0 + bob
+    w_bx0, w_by0 = 128.0, 98.0 + bob
     w_bx1 = w_bx0 + math.sin(b_wing_ang) * 76.0
     w_by1 = w_by0 + math.cos(b_wing_ang) * 76.0
-    draw_capsule(w_bx0, w_by0, w_bx1, w_by1, -22.0, 13.0, 5.5, 10.0, plumage_dark, 0.35, 24.0)
+    draw_capsule(w_bx0, w_by0, w_bx1, w_by1, -26.0, 15.0, 6.5, 12.0, plumage_dark, 0.35, 24.0)
 
     # 2. Waddling Legs & Webbed Feet (y reaches 248 -> row 63!)
-    for is_front, s_dir, cz_foot in ((False, -stride, -18.0), (True, stride, 22.0)):
-        hip_x = 124.0 + (4.0 if is_front else -4.0)
+    for is_front, s_dir, cz_foot in ((False, -stride, -20.0), (True, stride, 24.0)):
+        hip_x = 124.0 + (6.0 if is_front else -6.0)
         hip_y = 204.0 + bob
-        foot_x = hip_x + s_dir * 22.0
+        foot_x = hip_x + s_dir * 24.0
         foot_y = 238.0 if abs(s_dir) > 0.5 else (238.0 if is_front else 233.0)
 
         # Feathered lower leg & ankle
-        draw_capsule(hip_x, hip_y, foot_x, foot_y, cz_foot, 11.0, 8.5, 10.0, plumage_dark, 0.2, 14.0)
+        draw_capsule(hip_x, hip_y, foot_x, foot_y, cz_foot, 14.0, 10.5, 12.0, plumage_dark, 0.2, 14.0)
         # Webbed orange foot + 3 toes + dark claws
-        draw_capsule(foot_x - 6.0, foot_y + 4.0, foot_x + 22.0, foot_y + 5.0, cz_foot + 4.0, 7.5, 6.0, 9.0, foot_orange, 0.35, 20.0)
-        draw_capsule(foot_x + 20.0, foot_y + 5.0, foot_x + 26.0, foot_y + 6.0, cz_foot + 6.0, 3.5, 1.8, 4.0, claw_dark, 0.4, 24.0)
+        draw_capsule(foot_x - 7.0, foot_y + 4.0, foot_x + 25.0, foot_y + 5.0, cz_foot + 4.0, 8.5, 6.8, 10.0, foot_orange, 0.35, 20.0)
+        draw_capsule(foot_x + 23.0, foot_y + 5.0, foot_x + 29.0, foot_y + 6.0, cz_foot + 6.0, 4.0, 2.0, 4.5, claw_dark, 0.4, 24.0)
 
     # 3. Short tail at lower back
-    draw_capsule(100.0, 206.0 + bob, 82.0, 222.0 + bob, -8.0, 12.0, 4.5, 10.0, plumage_dark, 0.25, 18.0)
+    draw_capsule(88.0, 204.0 + bob, 66.0, 222.0 + bob, -10.0, 15.0, 6.0, 12.0, plumage_dark, 0.25, 18.0)
 
-    # 4. Sleek, Upright Torpedo-Shaped Torso (slender rx=33, tall ry=76)
-    draw_ellipsoid(120.0, 142.0 + bob, 0.0, 33.0, 74.0, 32.0, plumage_dark, 0.32, 24.0, 0.025, tilt_rad=body_tilt)
+    # 4. Plump, Chunky Penguin Torso (rx=52, ry=74 — closer to the classic chubby Lo-Res silhouette!)
+    draw_ellipsoid(120.0, 146.0 + bob, 0.0, 52.0, 74.0, 44.0, plumage_dark, 0.32, 24.0, 0.025, tilt_rad=body_tilt)
     # Subtle blue-slate sheen along upper back
-    draw_ellipsoid(110.0, 126.0 + bob, 8.0, 22.0, 56.0, 22.0, plumage_slate, 0.38, 28.0, 0.02, tilt_rad=body_tilt)
+    draw_ellipsoid(102.0, 130.0 + bob, 10.0, 34.0, 56.0, 30.0, plumage_slate, 0.38, 28.0, 0.02, tilt_rad=body_tilt)
 
-    # Snowy White Chest & Belly Plumage with seamless golden Emperor-penguin upper-chest gradient!
-    # (Drawn directly on the torso contour so there are no protruding spheres)
-    dx_b = (xx - 130.0) / 24.0
-    dy_b = (yy - (142.0 + bob)) / 68.0
+    # Snowy White Chest & Plump Belly Plumage with seamless golden Emperor-penguin upper-chest gradient!
+    dx_b = (xx - 134.0) / 39.0
+    dy_b = (yy - (146.0 + bob)) / 66.0
     r2_b = dx_b * dx_b + dy_b * dy_b
     mask_b = r2_b <= 1.0
     if np.any(mask_b):
@@ -188,7 +187,7 @@ def _render_penguin_frame(step: int, facing_left: bool) -> Image.Image:
         r2_v = r2_b[my, mx]
         nz_v = np.sqrt(np.maximum(0.0, 1.0 - r2_v))
         nx_v, ny_v = dx_b[my, mx], dy_b[my, mx]
-        z_v = 11.0 + 24.0 * nz_v
+        z_v = 16.0 + 32.0 * nz_v
         vis = z_v >= zbuf[my, mx]
         if np.any(vis):
             my, mx = my[vis], mx[vis]
@@ -197,7 +196,7 @@ def _render_penguin_frame(step: int, facing_left: bool) -> Image.Image:
             r2_v = r2_v[vis]
             ndotl = np.maximum(0.0, nx_v * lx + ny_v * ly + nz_v * lz)
             shade = 0.32 + 0.68 * ndotl + feather_tex[my, mx] * 0.02
-            # Smooth golden tint near top of chest (ny_v < -0.45) fading into pure white belly
+            # Smooth golden tint near top of chest (ny_v < -0.35) fading into pure white belly
             gold_t = np.clip((-ny_v - 0.35) / 0.55, 0.0, 1.0)
             for c_i, (wc, gc) in enumerate(zip(belly_white, (252.0, 212.0, 95.0))):
                 base_c = wc * (1.0 - gold_t) + gc * gold_t
@@ -205,28 +204,28 @@ def _render_penguin_frame(step: int, facing_left: bool) -> Image.Image:
             zbuf[my, mx] = z_v
             alpha[my, mx] = np.maximum(alpha[my, mx], np.clip((1.0 - np.sqrt(r2_v)) * 20.0, 0.0, 1.0))
 
-    # 5. Sculpted Head & Neck (reaches y=8 -> row 0..1!)
-    draw_capsule(122.0, 46.0 + bob, 122.0, 92.0 + bob, 6.0, 22.0, 26.0, 24.0, plumage_dark, 0.35, 26.0)
-    head_cx, head_cy = 124.0, 36.0 + bob
-    draw_ellipsoid(head_cx, head_cy, 10.0, 24.0, 24.0, 24.0, plumage_dark, 0.38, 28.0, 0.02)
+    # 5. Fuller Sculpted Head & Neck (reaches y=8 -> row 0..1!)
+    draw_capsule(122.0, 48.0 + bob, 122.0, 96.0 + bob, 8.0, 30.0, 38.0, 30.0, plumage_dark, 0.35, 26.0)
+    head_cx, head_cy = 124.0, 38.0 + bob
+    draw_ellipsoid(head_cx, head_cy, 14.0, 32.0, 27.0, 30.0, plumage_dark, 0.38, 28.0, 0.02)
     # Seamless golden-amber auricular cheek patch flushed into the side of the head/neck
-    draw_ellipsoid(head_cx + 3.0, head_cy + 14.0, 15.0, 10.5, 13.0, 18.5, neck_gold, 0.15, 12.0, 0.02)
+    draw_ellipsoid(head_cx + 4.0, head_cy + 15.0, 20.0, 13.5, 14.5, 22.0, neck_gold, 0.15, 12.0, 0.02)
 
-    # 6. Sleek, Tapered Two-Tone Beak
-    draw_capsule(head_cx + 18.0, head_cy + 1.0, head_cx + 50.0, head_cy + 5.0, 22.0, 7.5, 2.2, 9.0, beak_dark, 0.5, 32.0)
-    draw_capsule(head_cx + 18.0, head_cy + 4.0, head_cx + 46.0, head_cy + 6.5, 25.0, 4.2, 1.5, 6.0, beak_orange, 0.55, 36.0)
+    # 6. Chunkier Tapered Two-Tone Beak
+    draw_capsule(head_cx + 24.0, head_cy + 1.0, head_cx + 60.0, head_cy + 6.0, 26.0, 9.0, 2.8, 10.5, beak_dark, 0.5, 32.0)
+    draw_capsule(head_cx + 24.0, head_cy + 4.5, head_cx + 55.0, head_cy + 7.5, 29.0, 5.2, 1.8, 7.0, beak_orange, 0.55, 36.0)
 
     # 7. Realistic Eye (subtle white orbital ring, dark iris, bright catchlight)
-    draw_ellipsoid(head_cx + 9.0, head_cy - 3.0, 31.0, 5.2, 5.2, 4.0, (220.0, 228.0, 240.0), 0.3, 20.0)
-    draw_ellipsoid(head_cx + 9.5, head_cy - 3.0, 33.0, 3.8, 3.8, 3.0, (12.0, 14.0, 20.0), 0.85, 52.0)
-    draw_ellipsoid(head_cx + 8.5, head_cy - 4.2, 35.5, 1.4, 1.4, 1.0, (255.0, 255.0, 255.0), 1.0, 64.0)
+    draw_ellipsoid(head_cx + 12.0, head_cy - 3.0, 37.0, 6.0, 6.0, 4.5, (220.0, 228.0, 240.0), 0.3, 20.0)
+    draw_ellipsoid(head_cx + 12.5, head_cy - 3.0, 39.0, 4.4, 4.4, 3.5, (12.0, 14.0, 20.0), 0.85, 52.0)
+    draw_ellipsoid(head_cx + 11.5, head_cy - 4.2, 41.5, 1.6, 1.6, 1.2, (255.0, 255.0, 255.0), 1.0, 64.0)
 
-    # 8. Front Flipper (cz = +28, sleek paddle wing swinging with waddle)
+    # 8. Front Flipper (cz = +36, sleek paddle wing swinging with waddle)
     f_wing_ang = -stride * 0.35 - 0.12
-    w_fx0, w_fy0 = 116.0, 98.0 + bob
+    w_fx0, w_fy0 = 112.0, 100.0 + bob
     w_fx1 = w_fx0 + math.sin(f_wing_ang) * 78.0
     w_fy1 = w_fy0 + math.cos(f_wing_ang) * 78.0
-    draw_capsule(w_fx0, w_fy0, w_fx1, w_fy1, 28.0, 14.0, 5.5, 12.0, plumage_slate, 0.42, 28.0, 0.02)
+    draw_capsule(w_fx0, w_fy0, w_fx1, w_fy1, 36.0, 17.0, 7.0, 14.0, plumage_slate, 0.42, 28.0, 0.02)
 
     rgba = np.zeros((S, S, 4), dtype=np.uint8)
     rgba[..., 0:3] = np.clip(rgb, 0.0, 255.0).astype(np.uint8)

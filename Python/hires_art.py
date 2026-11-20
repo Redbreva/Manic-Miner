@@ -16,8 +16,12 @@ def _sprites_hires_dir() -> str:
     return os.path.join(base, "assets", "sprites_hires")
 
 
-def _load_png(name: str, target_size: tuple[int, int] | None = None) -> pygame.Surface | None:
-    path = os.path.join(_sprites_hires_dir(), f"{name}.png")
+def _load_png(
+    name: str,
+    target_size: tuple[int, int] | None = None,
+    sprites_dir: str | None = None,
+) -> pygame.Surface | None:
+    path = os.path.join(sprites_dir or _sprites_hires_dir(), f"{name}.png")
     if not os.path.exists(path):
         return None
     try:
@@ -66,12 +70,16 @@ def _bit_count(b: int) -> int:
 class HiResArtBank:
     """Generates and caches native HD 32x32 tiles and 64x64 vector-illustrated sprites."""
 
-    def __init__(self) -> None:
+    def __init__(self, sprites_dir: str | None = None) -> None:
+        self._sprites_dir = sprites_dir or _sprites_hires_dir()
         self._willy_cache: dict[int, pygame.Surface] = {}
         self._tile_cache: dict[tuple[int, int, bytes], pygame.Surface] = {}
         self._guardian_cache: dict[tuple[int, int, bool, int, str], pygame.Surface] = {}
         self._item_cache: dict[tuple[int, int], pygame.Surface] = {}
         self._portal_cache: dict[tuple[int, bool, int], pygame.Surface] = {}
+
+    def _load(self, name: str, target_size: tuple[int, int] | None = None) -> pygame.Surface | None:
+        return _load_png(name, target_size, sprites_dir=self._sprites_dir)
 
     # ------------------------------------------------------------------
     # Miner Willy (64x64 Native HD Illustrated Character)
@@ -82,7 +90,7 @@ class HiResArtBank:
         if surf is not None:
             return surf
 
-        loaded = _load_png(f"WILLY-{frame_idx}", (64, 64))
+        loaded = self._load(f"WILLY-{frame_idx}", (64, 64))
         if loaded is not None:
             self._willy_cache[frame_idx] = loaded
             return loaded
@@ -173,9 +181,9 @@ class HiResArtBank:
         loaded = None
         if kind == 7 and _switch_is_flipped(pix_8):
             # Kong Beast switch hit by Willy: use the lever-swung-right artwork if present
-            loaded = _load_png(f"C{cavern_idx:02d}-EXTRA-ON", (32, 32))
+            loaded = self._load(f"C{cavern_idx:02d}-EXTRA-ON", (32, 32))
         if loaded is None:
-            loaded = _load_png(f"C{cavern_idx:02d}-{t_name}", (32, 32)) if t_name else None
+            loaded = self._load(f"C{cavern_idx:02d}-{t_name}", (32, 32)) if t_name else None
         if loaded is not None:
             if kind == 2:
                 # Crumbling floor: each crumble step moves the bitmap down one row (empty rows appear at the
@@ -352,19 +360,19 @@ class HiResArtBank:
     def get_title_picture(self) -> pygame.Surface | None:
         """1024x256 Hi-Res title picture (also the top third of The Final Barrier); black areas transparent."""
         if not hasattr(self, "_title_picture"):
-            self._title_picture = _load_png("TITLE-PICTURE", (1024, 256))
+            self._title_picture = self._load("TITLE-PICTURE", (1024, 256))
         return self._title_picture
 
     def get_title_screen_picture(self) -> pygame.Surface | None:
         """Title-screen version of the picture with the cavern openings filled in (falls back to TITLE-PICTURE)."""
         if not hasattr(self, "_title_screen_picture"):
-            self._title_screen_picture = _load_png("TITLE-PICTURE-FULL", (1024, 256))
+            self._title_screen_picture = self._load("TITLE-PICTURE-FULL", (1024, 256))
         return self._title_screen_picture or self.get_title_picture()
 
     def get_title_logo(self) -> pygame.Surface | None:
         """1024x256 Hi-Res middle third of the title screen (logo, PRESS ENTER, piano keyboard)."""
         if not hasattr(self, "_title_logo"):
-            self._title_logo = _load_png("TITLE-LOGO", (1024, 256))
+            self._title_logo = self._load("TITLE-LOGO", (1024, 256))
         return self._title_logo
 
     def get_item_sprite(self, cavern_idx: int, attr: int) -> pygame.Surface:
@@ -374,7 +382,7 @@ class HiResArtBank:
         if surf is not None:
             return surf
 
-        loaded = _load_png(f"C{cavern_idx:02d}-ITEM", (32, 32))
+        loaded = self._load(f"C{cavern_idx:02d}-ITEM", (32, 32))
         if loaded is not None:
             self._item_cache[key] = loaded
             return loaded
@@ -461,7 +469,7 @@ class HiResArtBank:
             return surf
 
         p_name = f"C{cavern_idx:02d}-PORTAL-OPEN" if flashing else f"C{cavern_idx:02d}-PORTAL"
-        loaded = _load_png(p_name, (64, 64))
+        loaded = self._load(p_name, (64, 64))
         if loaded is not None:
             self._portal_cache[key] = loaded
             return loaded
@@ -545,19 +553,19 @@ class HiResArtBank:
             return surf
 
         if is_eugene:
-            loaded = _load_png("C04-EUGENE", (64, 64))
+            loaded = self._load("C04-EUGENE", (64, 64))
         elif is_kong:
-            loaded = _load_png(f"C{cavern_idx:02d}-KONG-{frame & 3}", (64, 64)) or _load_png(
+            loaded = self._load(f"C{cavern_idx:02d}-KONG-{frame & 3}", (64, 64)) or self._load(
                 f"C{cavern_idx:02d}-KONG", (64, 64)
             )
         elif is_skylab:
-            loaded = _load_png(f"C13-SKYLAB-{frame & 7}", (64, 64))
+            loaded = self._load(f"C13-SKYLAB-{frame & 7}", (64, 64))
         elif is_vguard:
-            loaded = _load_png(f"C{cavern_idx:02d}-VGUARD-{frame & 3}", (64, 64)) or _load_png(
+            loaded = self._load(f"C{cavern_idx:02d}-VGUARD-{frame & 3}", (64, 64)) or self._load(
                 f"C{cavern_idx:02d}-VGUARD", (64, 64)
             )
         else:
-            loaded = _load_png(f"C{cavern_idx:02d}-HGUARD-{frame & 7}", (64, 64)) or _load_png(
+            loaded = self._load(f"C{cavern_idx:02d}-HGUARD-{frame & 7}", (64, 64)) or self._load(
                 f"C{cavern_idx:02d}-HGUARD", (64, 64)
             )
         if loaded is not None:

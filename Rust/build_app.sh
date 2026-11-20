@@ -15,6 +15,7 @@ mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
 cp "$RUST_DIR/target/release/manic_miner" "$APP_DIR/Contents/MacOS/manic_miner"
 cp "$ROOT_DIR/Python/assets/manic_miner.icns" "$APP_DIR/Contents/Resources/manic_miner.icns"
 cp -R "$ROOT_DIR/Python/assets" "$APP_DIR/Contents/Resources/assets"
+rm -rf "$APP_DIR/Contents/Resources/assets/sprites_hires_archive"
 
 cat > "$APP_DIR/Contents/Info.plist" << 'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -36,7 +37,7 @@ cat > "$APP_DIR/Contents/Info.plist" << 'EOF'
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>0.5.0</string>
+    <string>0.6.0</string>
     <key>NSHighResolutionCapable</key>
     <true/>
 </dict>

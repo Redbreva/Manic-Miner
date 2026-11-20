@@ -12,6 +12,7 @@ def _render_robot_frame(
     step: int,
     facing_left: bool,
     torso_col: tuple[float, float, float] = (32.0, 118.0, 98.0),
+    badge_text: str = "00",
 ) -> Image.Image:
     S = 256
     yy, xx = np.mgrid[0:S, 0:S].astype(np.float32)
@@ -240,18 +241,28 @@ def _render_robot_frame(
     rgba[..., 3] = np.clip(alpha * 255.0, 0.0, 255.0).astype(np.uint8)
 
     img = Image.fromarray(rgba, mode="RGBA")
-    # Draw crisp 'MCP' text on chest badge
+    # Draw crisp level number (e.g. '00', '07', '11', '16') on the cream chest badge
     draw = ImageDraw.Draw(img)
-    for lx_off, ch_pts in (
-        # 'M'
-        (-22, [(-6, 6), (-6, -6), (0, 2), (6, -6), (6, 6)]),
-        # 'C'
-        (2, [(5, -5), (-4, -5), (-5, 0), (-4, 5), (5, 5)]),
-        # 'P'
-        (18, [(-4, 6), (-4, -6), (4, -6), (4, 0), (-4, 0)]),
-    ):
-        pts = [(128 + lx_off + px, 162 + bob + py) for px, py in ch_pts]
-        draw.line(pts, fill=(28, 34, 38, 255), width=3, joint="curve")
+    digit_strokes: dict[str, list[list[tuple[float, float]]]] = {
+        "0": [[(-6, -6), (6, -6), (6, 6), (-6, 6), (-6, -6)]],
+        "1": [[(-3, -4), (1, -6), (1, 6)], [(-5, 6), (6, 6)]],
+        "2": [[(-6, -6), (6, -6), (6, 0), (-6, 0), (-6, 6), (6, 6)]],
+        "3": [[(-6, -6), (6, -6), (6, 6), (-6, 6)], [(-3, 0), (6, 0)]],
+        "4": [[(-6, -6), (-6, 1), (6, 1)], [(4, -6), (4, 6)]],
+        "5": [[(6, -6), (-6, -6), (-6, 0), (6, 0), (6, 6), (-6, 6)]],
+        "6": [[(6, -6), (-6, -6), (-6, 6), (6, 6), (6, 0), (-6, 0)]],
+        "7": [[(-6, -6), (6, -6), (0, 6)]],
+        "8": [[(-6, -6), (6, -6), (6, 6), (-6, 6), (-6, -6)], [(-6, 0), (6, 0)]],
+        "9": [[(6, 0), (-6, 0), (-6, -6), (6, -6), (6, 6), (-6, 6)]],
+    }
+    n_ch = len(badge_text)
+    spacing = 22.0
+    start_x = 128.0 - 0.5 * (n_ch - 1) * spacing
+    for idx_ch, ch in enumerate(badge_text):
+        cx_ch = start_x + idx_ch * spacing
+        for stroke in digit_strokes.get(ch, []):
+            pts = [(cx_ch + px, 160.0 + bob + py) for px, py in stroke]
+            draw.line(pts, fill=(24, 30, 36, 255), width=4, joint="curve")
 
     # Fixed vertical crop window (y = 2..252) so all 8 frames span full 0..63 height!
     cropped = img.crop((0, 2, S, 252))
@@ -276,24 +287,19 @@ def main() -> None:
 
     c00_frames: list[Image.Image] = []
     for cav_idx, col in robot_caverns.items():
+        badge = f"{cav_idx:02d}"
         for f in range(8):
             facing_left = f >= 4
             step = f & 3
-            im = _render_robot_frame(step, facing_left, torso_col=col)
+            im = _render_robot_frame(step, facing_left, torso_col=col, badge_text=badge)
             out_path = os.path.join(hi_dir, f"C{cav_idx:02d}-HGUARD-{f}.png")
             im.save(out_path)
             if cav_idx == 0:
                 c00_frames.append(im)
-        print(f"Generated 8 tracked CRT robot frames for Cavern {cav_idx:02d}")
+        print(f"Generated 8 tracked CRT robot frames for Cavern {cav_idx:02d} (badge '{badge}')")
 
-    # Vertical robot guardian only exists in C16 (The Warehouse).
-    # C08-VGUARD (Amoebatron) comes from generate_spider_amoeba_eyes.py; C03/C18 come from
-    # generate_skylab_jelly_zamboni_scorpion_seal.py; C11 has no vertical guardian.
-    for cav_idx, col in ((16, (175.0, 115.0, 38.0)),):
-        for f in range(4):
-            im = _render_robot_frame(f, False, torso_col=col)
-            out_path = os.path.join(hi_dir, f"C{cav_idx:02d}-VGUARD-{f}.png")
-            im.save(out_path)
+    # Note: C16-VGUARD is now the Cobalt Hydraulic Press (generate_batch2_guardians.py),
+    # so we only generate HGUARD frames for the 4 robot caverns above.
 
     # Save a 2x preview strip of C00-HGUARD-0..7
     strip = Image.new("RGBA", (64 * 8 * 2, 128), (18, 22, 36, 255))
