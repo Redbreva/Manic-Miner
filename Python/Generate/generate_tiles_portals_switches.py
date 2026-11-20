@@ -430,7 +430,9 @@ def main() -> None:
                 f_attr = tile_raw(raw, 1)[0]
             if any(f_pix):
                 std = FT.STD_CRUMB if flag else FT.STD_FLOOR
-                if cav not in FT.EXCLUDED_CAVERNS and bytes(f_pix) == std:
+                if (cav, t_name) in FT.SPECIAL:
+                    im = FT.SPECIAL[(cav, t_name)](cav, f_attr, f_pix)
+                elif cav not in FT.EXCLUDED_CAVERNS and bytes(f_pix) == std:
                     im = (FT.crumble if flag else FT.solid)(cav, f_attr, f_pix)
                 else:
                     im = render_floor(cav, f_attr, f_pix, flag)

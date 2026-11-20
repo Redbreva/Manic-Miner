@@ -5,6 +5,11 @@ Solid floor : a walkway of cut-stone blocks (Lo-Res rows 0-1) with mortar joints
               that ends the pattern tapers to a point.
 Crumble     : the same colour family (non-bright ink as in the original), the top crust split by cracks into
               sagging plates, plus one faceted loose rock per original dot.
+Caverns with their own Lo-Res floor patterns (see SPECIAL at the end):
+  C02 riveted steel girder with a tube lattice (crumble: rusted, cracked, sagging), C05 riveted deck on bevelled
+  posts and rail, C12 truss with diagonal tube braces, C13 deck on a column with a diagonal brace,
+  C09 mossy branch with a hanging root (crumble: rotten splintered wood), C13 crumble: broken sagging rock.
+  C05 and C12 crumbles use the standard crumble pattern, so they get crumble(). C14 keeps the older treatment.
 Colours stay close to the Spectrum ink; alpha is snapped so edges are crisp Hi-Res pixels.
 Used by generate_tiles_portals_switches.py (run with the system python3: numpy, Pillow, scipy).
 """
@@ -23,7 +28,7 @@ import generate_tiles_portals_switches as G  # noqa: E402
 # Lo-Res designs this renderer is for (other caverns keep their own treatment)
 STD_FLOOR = bytes([0xFF, 0xFF, 0xDB, 0x6E, 0xC5, 0x40, 0x00, 0x00])
 STD_CRUMB = bytes([0xFF, 0xDB, 0xA5, 0x24, 0x52, 0x20, 0x08, 0x00])
-EXCLUDED_CAVERNS = {2, 5, 9, 12, 13, 14}
+EXCLUDED_CAVERNS = {14}   # still on the older smooth treatment
 # Caverns whose crumbling floor is drawn in the solid floor's colour (C04: green crumble next to cyan floor looked odd)
 CRUMB_USES_FLOOR_COLOUR = {4}
 
@@ -282,3 +287,206 @@ def crumble(cav, attr, pix):
     alpha = (crust | peb).astype(np.float32)
     rgb = np.where(crust[..., None], rgb_c, rgb_p)
     return finish(rgb, alpha)
+
+
+# =================================================================================================
+# Individual floor designs for caverns with their own Lo-Res floor patterns
+# =================================================================================================
+def smooth_mask(pix, sigma, th=0.46, rows=None):
+    """Bitmap upscaled and smoothed (wraps horizontally) -> crisp boolean silhouette."""
+    up = bitmap_up(pix)
+    if rows is not None:
+        keep = np.zeros(8, bool)
+        keep[rows[0]:rows[1]] = True
+        up = up * np.repeat(keep, K)[:, None]
+    if sigma <= 0:
+        return up > 0.5
+    return ndi.gaussian_filter(up, sigma, mode=("nearest", "wrap")) > th
+
+
+def slope_normals(h, k):
+    gx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * 0.5
+    gy = np.gradient(h, axis=0)
+    return -gx * k, -gy * k
+
+
+def tube_height(mask, w):
+    """Round (cylindrical) cross-section from the distance to the silhouette edge."""
+    t = np.clip(edt_wrapx(mask) / w, 0, 1)
+    return np.sqrt(1 - (1 - t) ** 2)
+
+
+def beam_height(mask, w):
+    """Flat-topped bar with a rounded bevel of width w."""
+    t = np.clip(edt_wrapx(mask) / w, 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def brushed(seed):
+    """Fine horizontal brushed-metal streaks."""
+    n = np.random.default_rng(seed).normal(0, 1, (R, R))
+    n = ndi.gaussian_filter(n, (0.7, 12), mode="wrap")
+    return n / (np.abs(n).max() + 1e-6)
+
+
+def rivets(mask, y, xs, r=5.0):
+    """Dome-head rivets (height 0..1) at (x, y) positions, only where they sit on the mask."""
+    h = np.zeros((R, R), np.float32)
+    for x in xs:
+        dx = ((XX - x + 64) % R) - 64
+        d = np.hypot(dx, YY - y) / r
+        h = np.maximum(h, np.sqrt(np.clip(1 - d * d, 0, 1)))
+    return h * mask
+
+
+def jagged_cracks(rng, xs, y0, y1, width=2):
+    crack = np.zeros((R, R), bool)
+    for x0 in xs:
+        x = float(x0)
+        for y in range(y0, y1):
+            x += rng.uniform(-1.8, 1.8)
+            for d in range(-width, width + 1):
+                crack[y, int(round(x + d)) % R] = True
+    return crack
+
+
+def sag_pieces(mask, rng, max_sag):
+    """Split mask into connected pieces and drop each by a different amount -> (mask, label map)."""
+    lab, n = ndi.label(mask)
+    out = np.zeros_like(mask)
+    labs = np.zeros((R, R), int)
+    for i in range(1, n + 1):
+        s = int(rng.integers(0, max_sag + 1)) if i > 1 else int(rng.integers(0, max(1, max_sag // 2) + 1))
+        m = lab == i
+        mm = np.zeros_like(m)
+        mm[s:] = m[:R - s]
+        out |= mm
+        labs[mm] = i
+    return out, labs
+
+
+RUST = np.array([150, 78, 40], np.float32)
+
+
+def metal_floor(cav, attr, pix, plates, profile="tube", bright=True, broken=False, tube_w=8.0):
+    """Steel girder floors: riveted deck / flange plates (Lo-Res rows in `plates`) joined by the original
+    lattice / braces / posts as round tubes or bevelled bars. broken=True: rusted, cracked and sagging."""
+    ink, _, br = G.attr_cols(attr)
+    metal = rich(ink, bright or br)
+    rng = np.random.default_rng(500 + cav * 7 + broken)
+
+    plate = np.zeros((R, R), bool)
+    for r0, r1 in plates:
+        plate |= smooth_mask(pix, 1.2, 0.5, rows=(r0, r1))
+    struct = smooth_mask(pix, 3.4, 0.42) & ~plate
+    if broken:
+        # cracks split the plates into pieces that sag; the (already broken) lattice keeps its place
+        xs = (np.array([30, 92]) + rng.integers(-6, 7, 2)) % R
+        crack = jagged_cracks(rng, xs, 0, R, width=2) & plate
+        plate, _ = sag_pieces(plate & ~crack, rng, 6)
+        struct &= ~plate
+        struct = ndi.binary_opening(struct, iterations=2)
+
+    # heights: bevelled plates with seams and rivets, struts as tubes or bars
+    seam = plate & (np.minimum(np.abs(((XX - 0 + 64) % R) - 64), np.abs(((XX - 64 + 64) % R) - 64)) < 1.5)
+    pl = plate & ~seam
+    h_plate = beam_height(pl, 5.0)
+    rv = np.zeros((R, R), np.float32)
+    for r0, r1 in plates:
+        rv = np.maximum(rv, rivets(pl, (r0 + r1) * K / 2.0, [16, 48, 80, 112]))
+    h_plate = h_plate + 0.55 * rv
+    h_struct = (tube_height(struct, tube_w) if profile == "tube" else beam_height(struct, 5.0)) * 0.9
+    h = np.where(plate, h_plate, h_struct)
+    nx, ny = slope_normals(h, 6.0)
+
+    br_n = brushed(600 + cav)
+    g1 = grit(610 + cav, 1.0)
+    base = metal[None, None] * np.ones((R, R, 1), np.float32)
+    base *= (1.0 + 0.10 * br_n + 0.04 * g1)[..., None]
+    base = np.where(plate[..., None], base * 1.02, base * 0.86)
+    # struts darker right under the plates (ambient occlusion)
+    occ = ndi.gaussian_filter(plate.astype(np.float32), 5.0, mode=("nearest", "wrap"))
+    base *= (1.0 - 0.45 * occ * struct)[..., None]
+    base[seam] = metal * 0.35
+    top = plate & (YY < 5)
+    base[top] = np.minimum(metal * 1.15 + 50, 255)
+    spec, shin = 0.60, 36.0
+    if broken:
+        rmask = np.clip(G.noise((R, R), 2.5, 620 + cav) * 1.8 + 0.2, 0, 1)
+        base = base * (1 - 0.65 * rmask[..., None]) + RUST * (0.65 * rmask[..., None]) * (1 + 0.15 * g1)[..., None]
+        pits = G.noise((R, R), 0.9, 630 + cav) > 0.55
+        base *= (1 - 0.30 * pits)[..., None]
+        spec, shin = 0.22, 18.0
+    rgb = shade(base, nx, ny, spec=spec, shin=shin, amb=0.42)
+    alpha = (plate | struct).astype(np.float32)
+    return finish(rgb, alpha)
+
+
+def branch_floor(cav, attr, pix):
+    """Endorian Forest: a mossy branch (Lo-Res rows 0-2, knot hole included) with a root / vine hanging from it."""
+    ink, _, br = G.attr_cols(attr)
+    leaf = rich(ink, True)
+    bark = leaf * 0.25 + np.array([132, 88, 50], np.float32) * 0.75
+    m = smooth_mask(pix, 3.2, 0.44)
+    h = tube_height(m, 11.0)
+    g1 = grit(700 + cav, 1.0)
+    wob = G.noise((R, R), 4.0, 701 + cav)
+    on_log = YY < 3 * K + 4
+    grain = np.where(on_log, np.sin(YY * 1.25 + 5 * wob), np.sin(XX * 1.4 + 5 * wob))
+    h = h + 0.06 * grain
+    nx, ny = slope_normals(h, 9.0)
+    base = bark[None, None] * (1.0 + 0.16 * grain + 0.08 * g1)[..., None]
+    # moss on upward-facing surfaces and in tufts along the top
+    up = np.clip(-ny * 0.6 + 0.2, 0, 1)
+    tuft = np.clip(G.noise((R, R), 1.6, 702 + cav) * 2.0 + 0.3, 0, 1)
+    moss_amt = np.clip(up * 1.4 * tuft + (YY < 10) * 0.8 * tuft, 0, 1) * on_log
+    moss_amt += (G.noise((R, R), 2.0, 703 + cav) > 0.45) * (~on_log) * 0.7
+    moss = leaf[None, None] * (0.95 + 0.25 * g1)[..., None]
+    base = base * (1 - moss_amt[..., None]) + moss * moss_amt[..., None]
+    rgb = shade(base, nx, ny, spec=0.22, shin=18.0, amb=0.48)
+    return finish(rgb, m.astype(np.float32))
+
+
+def chunky_crumble(cav, attr, pix, material="rock"):
+    """Generic crumbling floor for non-standard patterns: the original silhouette broken by cracks into
+    chunks that sag at different heights. material 'rock' (dusty stone) or 'wood' (rotten, splintered)."""
+    ink, _, br = G.attr_cols(attr)
+    col = rich(ink, br)
+    rng = np.random.default_rng(800 + cav)
+    m = smooth_mask(pix, 2.8, 0.46)
+    xs = (np.array([18, 58, 98]) + rng.integers(-6, 7, 3)) % R
+    crack = jagged_cracks(rng, xs, 0, R, width=2)
+    pieces, labs = sag_pieces(m & ~crack, rng, 7)
+    pieces = ndi.binary_opening(pieces, iterations=2)
+    g1 = grit(810 + cav, 1.0)
+    cx_, cy_ = rim(pieces.astype(np.float32), 3.5)
+    _, fedge, _, fx, fy, tone = facets(16, 820 + cav, 0.35, 0.30)
+    tone = 0.94 + (tone - 0.98) * 0.5
+    if material == "wood":
+        base_c = col * 0.55 + np.array([120, 72, 40], np.float32) * 0.45
+        grain = np.sin(YY * 1.3 + 5 * G.noise((R, R), 4.0, 830 + cav))
+        base = base_c[None, None] * (tone + 0.15 * grain + 0.10 * g1)[..., None]
+        fx, fy = fx * 0.5, fy * 0.5
+    else:
+        base_c = col * 0.94 + np.array([150, 110, 80], np.float32) * 0.06
+        base = base_c[None, None] * (tone + 0.08 * g1)[..., None]
+        base *= (1 - 0.25 * (fedge < 1.4))[..., None]
+    pores = G.noise((R, R), 1.0, 840 + cav) > 0.62
+    base *= (1 - 0.22 * pores)[..., None]
+    rgb = shade(base, cx_ + fx, cy_ + fy, spec=0.06, shin=14, amb=0.46)
+    return finish(rgb, pieces.astype(np.float32))
+
+
+# (cavern, 'FLOOR' | 'CRUMB') -> renderer for the caverns with their own Lo-Res floor designs.
+# Caverns not listed here but sharing the standard patterns use solid() / crumble().
+SPECIAL = {
+    (2, "FLOOR"): lambda c, a, p: metal_floor(c, a, p, plates=[(0, 2), (6, 7)], profile="tube"),
+    (2, "CRUMB"): lambda c, a, p: metal_floor(c, a, p, plates=[(0, 2), (6, 7)], profile="tube", bright=False,
+                                              broken=True),
+    (5, "FLOOR"): lambda c, a, p: metal_floor(c, a, p, plates=[(0, 2)], profile="beam"),
+    (9, "FLOOR"): branch_floor,
+    (9, "CRUMB"): lambda c, a, p: chunky_crumble(c, a, p, "wood"),
+    (12, "FLOOR"): lambda c, a, p: metal_floor(c, a, p, plates=[(0, 2), (6, 8)], profile="tube", tube_w=7.0),
+    (13, "FLOOR"): lambda c, a, p: metal_floor(c, a, p, plates=[(0, 2)], profile="beam"),
+    (13, "CRUMB"): lambda c, a, p: chunky_crumble(c, a, p, "rock"),
+}

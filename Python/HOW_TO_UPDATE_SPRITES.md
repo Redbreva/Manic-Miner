@@ -66,8 +66,8 @@ python3 Python/Generate/generate_skylab_jelly_zamboni_scorpion_seal.py
 # Regenerate smooth FLOOR, CRUMB, WALL & CONV tiles (all caverns), PORTAL / PORTAL-OPEN (all caverns)
 # and the Golden Switches (C07, C11, C15 EXTRA + flipped EXTRA-ON).
 # Caverns with the standard Lo-Res floor / crumble design get the crisp stone-block floor and broken-crust
-# crumble from Generate/floor_tiles_hd.py (needs scipy); C02, C05, C09, C12, C13, C14 and the checkerboard
-# crumbles (C06, C16) still use the older smooth treatment until they get their own designs.
+# crumble from Generate/floor_tiles_hd.py (needs scipy). C02, C05, C09, C12 and C13 have their own designs there
+# (girders, truss, branch); C14 and the checkerboard crumbles (C06, C16) still use the older smooth treatment.
 python3 Python/Generate/generate_tiles_portals_switches.py
 
 # Regenerate the NAST2 hazards: 3D stalactites (C00, C01, C04, C07, C08, C11, C12, C15, C17, C18, C19),
