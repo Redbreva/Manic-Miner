@@ -2,7 +2,7 @@
 
 1. C00..C19-WALL.png        (32x32): the original 8x8 wall bitmap turned into a smooth bevelled relief,
                                      ink pattern raised over a textured paper-coloured base. Tiles seamlessly.
-1b. C00..C19-FLOOR.png / -CRUMB.png (32x32): solid stone ledges and dry, cracked crumbling floors made from the
+1b. C00..C19-FLOOR.png / -CRUMB.png (32x32): [standard floor design -> floor_tiles_hd.py] solid stone ledges and dry, cracked crumbling floors made from the
                                      original bitmaps (crumble pebbles = the original dots); tile horizontally.
 2. C00..C19-CONV.png        (32x32): conveyor belt relief from the original bitmap: glossy belt treads on top,
                                      metal rollers below. Wraps horizontally so the in-game scroll stays seamless.
@@ -414,6 +414,8 @@ def render_switch(cav: int, flipped: bool = False) -> Image.Image:
 
 # =================================================================================================
 def main() -> None:
+    import floor_tiles_hd as FT  # crisp floors for the standard Lo-Res floor design
+
     hi_dir = os.path.join(BASE, "assets", "sprites_hires")
     preview_dir = os.path.join(BASE, "Preview")
     os.makedirs(preview_dir, exist_ok=True)
@@ -425,7 +427,11 @@ def main() -> None:
         for t_kind, t_name, flag in ((1, "FLOOR", False), (2, "CRUMB", True)):
             f_attr, f_pix = tile_raw(raw, t_kind)
             if any(f_pix):
-                im = render_floor(cav, f_attr, f_pix, flag)
+                std = FT.STD_CRUMB if flag else FT.STD_FLOOR
+                if cav not in FT.EXCLUDED_CAVERNS and bytes(f_pix) == std:
+                    im = (FT.crumble if flag else FT.solid)(cav, f_attr, f_pix)
+                else:
+                    im = render_floor(cav, f_attr, f_pix, flag)
                 im.save(os.path.join(hi_dir, f"C{cav:02d}-{t_name}.png"))
                 floors.append((t_name, cav, im))
         w_attr, w_pix = tile_raw(raw, 3)

@@ -63,7 +63,10 @@ python3 Python/Generate/generate_realistic_robot.py
 python3 Python/Generate/generate_skylab_jelly_zamboni_scorpion_seal.py
 
 # Regenerate smooth FLOOR, CRUMB, WALL & CONV tiles (all caverns), PORTAL / PORTAL-OPEN (all caverns)
-# and the Golden Switches (C07, C11, C15 EXTRA + flipped EXTRA-ON)
+# and the Golden Switches (C07, C11, C15 EXTRA + flipped EXTRA-ON).
+# Caverns with the standard Lo-Res floor / crumble design get the crisp stone-block floor and broken-crust
+# crumble from Generate/floor_tiles_hd.py (needs scipy); C02, C05, C09, C12, C13, C14 and the checkerboard
+# crumbles (C06, C16) still use the older smooth treatment until they get their own designs.
 python3 Python/Generate/generate_tiles_portals_switches.py
 
 # Regenerate the Hi-Res title picture (title screen + top of The Final Barrier)
