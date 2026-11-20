@@ -538,9 +538,7 @@ def main() -> None:
 
     # 3. Generate C10-NAST2.png (32x32 matching lo-res vertical red line)
     c10_n2 = render_c10_nast2()
-    c10_n2_path = os.path.join(hi_dir, "C10-NAST2.png")
-    c10_n2.save(c10_n2_path)
-    print(f"Saved {c10_n2_path} (size={c10_n2.size}, bbox={c10_n2.getbbox()})")
+    # (C10-NAST2.png itself is now written by generate_nasties2.py, as a thin line matching C10-NAST1's thread)
 
     # 4. Generate C10-HGUARD-0..7.png & C10-VGUARD-0..3.png (64x64 Yellow & Pink Rotary Telephones)
     hphone_frames: list[Image.Image] = []

@@ -426,6 +426,8 @@ def main() -> None:
         bg_paper = (raw[0x220] >> 3) & 7
         for t_kind, t_name, flag in ((1, "FLOOR", False), (2, "CRUMB", True)):
             f_attr, f_pix = tile_raw(raw, t_kind)
+            if flag and cav in FT.CRUMB_USES_FLOOR_COLOUR:
+                f_attr = tile_raw(raw, 1)[0]
             if any(f_pix):
                 std = FT.STD_CRUMB if flag else FT.STD_FLOOR
                 if cav not in FT.EXCLUDED_CAVERNS and bytes(f_pix) == std:

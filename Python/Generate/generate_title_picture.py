@@ -10,7 +10,8 @@ Every element is repainted, but on the exact footprint of the original 256x64 pi
 * leafy tree canopy built from hundreds of lit leaf clusters, bark-textured trunk, red apples;
 * fluffy volumetric cloud, chalk rock, log cabin with shingle roof and glass window, painted picket fence,
   glossy red tractor and real flower blooms;
-* the cavern openings (black) stay transparent with an earthy rim, so the Hi-Res cavern shows through.
+* the cavern openings (black) stay transparent with an earthy rim, so the Hi-Res cavern shows through (C19).
+* TITLE-PICTURE-FULL.png is the same picture with those openings painted as hillside, for the title screen.
 
 Run with the system python3 (numpy + Pillow).
 """
@@ -128,8 +129,12 @@ def paint_sphere(rgb, cx, cy, r, col, spec=0.25, clip=None, squash=1.0):
 
 
 # ------------------------------------------------------------------------------------------------- main
-def main() -> None:
+def render(fill_holes: bool = False) -> tuple[Image.Image, np.ndarray]:
+    """Paint the picture. fill_holes=True paints the cavern openings as more hillside (title screen version)."""
     lab = lores_labels()
+    if fill_holes:
+        rows = np.arange(lab.shape[0])[:, None]
+        lab = np.where((lab == 0) & (rows >= 40), 4, lab)
     hi = smooth_upscale(lab)
     rgb = np.zeros((H, W, 3), np.float32)
     alpha = np.ones((H, W), np.float32)
@@ -386,16 +391,29 @@ def main() -> None:
 
     out = np.dstack([np.clip(rgb, 0, 255), alpha * 255]).astype(np.uint8)
     pic = Image.fromarray(out, "RGBA")
+    return pic, lab
+
+
+def main() -> None:
+    state = RNG.bit_generator.state
+    pic, lab = render(fill_holes=False)
     path = os.path.join(BASE, "assets", "sprites_hires", "TITLE-PICTURE.png")
     pic.save(path)
     print(f"Saved {path} {pic.size}")
+    # Title-screen version: same painting, cavern openings filled in with hillside
+    RNG.bit_generator.state = state
+    full, _ = render(fill_holes=True)
+    fpath = os.path.join(BASE, "assets", "sprites_hires", "TITLE-PICTURE-FULL.png")
+    full.save(fpath)
+    print(f"Saved {fpath} {full.size}")
 
     pal = np.array([[0, 0, 0], [0, 0, 215], [215, 0, 0], [215, 0, 215], [0, 215, 0], [0, 215, 215],
                     [215, 215, 0], [215, 215, 215]], dtype=np.uint8)
     lo = Image.fromarray(pal[lab]).resize((W, H), Image.Resampling.NEAREST)
-    prev = Image.new("RGB", (W, H * 2 + 8), (14, 16, 30))
+    prev = Image.new("RGB", (W, H * 3 + 16), (14, 16, 30))
     prev.paste(lo, (0, 0))
     prev.paste(pic, (0, H + 8), pic)
+    prev.paste(full, (0, 2 * H + 16), full)
     ppath = os.path.join(BASE, "Preview", "title_picture_preview.png")
     prev.save(ppath)
     print(f"Saved preview: {ppath}")

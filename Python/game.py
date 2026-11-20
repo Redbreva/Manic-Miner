@@ -1226,9 +1226,9 @@ class ManicMinerGame:
     def render_hires_playfield(self, target: pygame.Surface, rect: pygame.Rect) -> None:
         """Render the multi-colour Hi-Res playfield (top 16 rows) and extra lives."""
         if self.hires_mode and self.state in (GameState.TITLE_TUNE, GameState.TITLE_BANNER):
-            # Title screen: Hi-Res picture over the top third (black areas stay transparent)
+            # Title screen: Hi-Res picture over the top third (cavern openings filled in; C19 keeps them)
             third_h = int(round(rect.height * (64.0 / 192.0)))
-            pic = self.hires_art.get_title_picture()
+            pic = self.hires_art.get_title_screen_picture()
             if pic is not None:
                 target.blit(pygame.transform.smoothscale(pic, (rect.width, third_h)), (rect.left, rect.top))
             logo = self.hires_art.get_title_logo()

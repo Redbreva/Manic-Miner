@@ -55,7 +55,7 @@ def main() -> None:
     win_h = SpectrumDisplay.TOTAL_HEIGHT * scale + STRIP_HEIGHT
     windowed_size = (win_w, win_h)
     screen = pygame.display.set_mode(windowed_size, pygame.RESIZABLE)
-    pygame.display.set_caption("Manic Miner v0.4 — Hi-Res Edition")
+    pygame.display.set_caption("Manic Miner v0.5 — Hi-Res Edition")
 
     hires = not args.orig
     display = SpectrumDisplay(hires_mode=hires)

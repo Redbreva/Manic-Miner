@@ -41,7 +41,8 @@ All PNG files must have a transparent background (`RGBA`). If a file is larger o
 | **Vertical Guardians** | `C<XX>-VGUARD-0.png` .. `C<XX>-VGUARD-3.png` | `64×64` | `16×16` | Used in Caverns `08`, `10`, `11`, `12`, `14`, `16`–`19` |
 | **Eugene (Cavern 04)** | `C04-EUGENE.png` | `64×64` | `16×16` | Eugene's Lair vertical boss |
 | **Kong Beast (Caverns 07, 11)** | `C07-KONG-0..3.png`, `C11-KONG-0..3.png` | `64×64` | `16×16` | `0..1` = standing on ledge; `2..3` = falling upside-down |
-| **Title Picture** | `TITLE-PICTURE.png` | `1024×256` | `256×64` | Top third of the title screen and of The Final Barrier (Cavern 19); black = transparent |
+| **Title Picture** | `TITLE-PICTURE.png` | `1024×256` | `256×64` | Top third of The Final Barrier (Cavern 19); cavern openings transparent |
+| **Title Picture (title screen)** | `TITLE-PICTURE-FULL.png` | `1024×256` | `256×64` | Same picture with the cavern openings painted as hillside; used on the title screen (falls back to `TITLE-PICTURE.png`) |
 | **Title Logo & Piano** | `TITLE-LOGO.png` | `1024×256` | `256×64` | Middle third of the title screen; the game lights the piano keys and draws HD Willy on top |
 | **Skylabs (Cavern 13)** | `C13-SKYLAB-0.png` .. `C13-SKYLAB-7.png` | `64×64` | `16×16` | `0` = falling intact; `1..7` = landing disintegration sequence |
 
@@ -69,7 +70,13 @@ python3 Python/Generate/generate_skylab_jelly_zamboni_scorpion_seal.py
 # crumbles (C06, C16) still use the older smooth treatment until they get their own designs.
 python3 Python/Generate/generate_tiles_portals_switches.py
 
-# Regenerate the Hi-Res title picture (title screen + top of The Final Barrier)
+# Regenerate the NAST2 hazards: 3D stalactites (C00, C01, C04, C07, C08, C11, C12, C15, C17, C18, C19),
+# purple hanging spider (C02), ice crystal (C03), golden sea-mine (C05), leafy creeper (C09, frosted on C13)
+# and cobalt tarantula (C16). C06 (spider) and C10/C14 (beam) come from their own generators.
+python3 Python/Generate/generate_nasties2.py
+
+# Regenerate the Hi-Res title picture: TITLE-PICTURE (top of The Final Barrier, with cut-outs) and
+# TITLE-PICTURE-FULL (title screen, cut-outs filled in)
 python3 Python/Generate/generate_title_picture.py
 
 # Regenerate the Hi-Res title logo, PRESS ENTER text and piano keyboard (title screen middle third)

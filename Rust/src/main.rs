@@ -281,10 +281,10 @@ impl eframe::App for ManicMinerApp {
                         }
                     }
 
-                    // Title screen: Hi-Res picture over the top third (black areas stay transparent)
+                    // Title screen: Hi-Res picture over the top third (cavern openings filled in; C19 keeps them)
                     if self.game.is_title_screen() {
                         if self.title_tex.is_none() {
-                            if let Some(pic) = self.game.hires_art.get_title_picture() {
+                            if let Some(pic) = self.game.hires_art.get_title_screen_picture() {
                                 let img = egui::ColorImage::from_rgba_unmultiplied([pic.w, pic.h], &pic.data);
                                 self.title_tex =
                                     Some(ctx.load_texture("title_picture", img, egui::TextureOptions::LINEAR));
@@ -437,7 +437,7 @@ fn main() -> eframe::Result<()> {
 
     let mut viewport = egui::ViewportBuilder::default()
         .with_inner_size([win_w, win_h])
-        .with_title("Manic Miner v0.4 — Hi-Res Edition");
+        .with_title("Manic Miner v0.5 — Hi-Res Edition");
     if let Some(ic) = icon {
         viewport = viewport.with_icon(std::sync::Arc::new(ic));
     }

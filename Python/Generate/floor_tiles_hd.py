@@ -24,6 +24,8 @@ import generate_tiles_portals_switches as G  # noqa: E402
 STD_FLOOR = bytes([0xFF, 0xFF, 0xDB, 0x6E, 0xC5, 0x40, 0x00, 0x00])
 STD_CRUMB = bytes([0xFF, 0xDB, 0xA5, 0x24, 0x52, 0x20, 0x08, 0x00])
 EXCLUDED_CAVERNS = {2, 5, 9, 12, 13, 14}
+# Caverns whose crumbling floor is drawn in the solid floor's colour (C04: green crumble next to cyan floor looked odd)
+CRUMB_USES_FLOOR_COLOUR = {4}
 
 R = 128
 K = 16

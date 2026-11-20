@@ -355,6 +355,12 @@ class HiResArtBank:
             self._title_picture = _load_png("TITLE-PICTURE", (1024, 256))
         return self._title_picture
 
+    def get_title_screen_picture(self) -> pygame.Surface | None:
+        """Title-screen version of the picture with the cavern openings filled in (falls back to TITLE-PICTURE)."""
+        if not hasattr(self, "_title_screen_picture"):
+            self._title_screen_picture = _load_png("TITLE-PICTURE-FULL", (1024, 256))
+        return self._title_screen_picture or self.get_title_picture()
+
     def get_title_logo(self) -> pygame.Surface | None:
         """1024x256 Hi-Res middle third of the title screen (logo, PRESS ENTER, piano keyboard)."""
         if not hasattr(self, "_title_logo"):

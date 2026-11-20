@@ -116,6 +116,14 @@ impl HiResArtBank {
         self.load_cached("TITLE-PICTURE", 1024, 256).cloned()
     }
 
+    /// Title-screen version of the picture with the cavern openings filled in (falls back to TITLE-PICTURE).
+    pub fn get_title_screen_picture(&mut self) -> Option<RgbaSprite> {
+        if let Some(p) = self.load_cached("TITLE-PICTURE-FULL", 1024, 256) {
+            return Some(p.clone());
+        }
+        self.get_title_picture()
+    }
+
     /// 1024x256 Hi-Res middle third of the title screen (logo, PRESS ENTER, piano keyboard).
     pub fn get_title_logo(&mut self) -> Option<RgbaSprite> {
         self.load_cached("TITLE-LOGO", 1024, 256).cloned()
