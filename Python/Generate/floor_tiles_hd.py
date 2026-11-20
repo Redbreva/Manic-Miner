@@ -29,8 +29,8 @@ import generate_tiles_portals_switches as G  # noqa: E402
 STD_FLOOR = bytes([0xFF, 0xFF, 0xDB, 0x6E, 0xC5, 0x40, 0x00, 0x00])
 STD_CRUMB = bytes([0xFF, 0xDB, 0xA5, 0x24, 0x52, 0x20, 0x08, 0x00])
 EXCLUDED_CAVERNS = {14}   # still on the older smooth treatment
-# Caverns whose crumbling floor is drawn in the solid floor's colour (C04: green crumble next to cyan floor looked odd)
-CRUMB_USES_FLOOR_COLOUR = {4}
+# Caverns whose crumbling floor is drawn in the solid floor's colour (originals mismatch, which looked odd in Hi-Res)
+CRUMB_USES_FLOOR_COLOUR = {4, 9, 12, 13}
 
 R = 128
 K = 16
@@ -463,9 +463,12 @@ def chunky_crumble(cav, attr, pix, material="rock"):
     _, fedge, _, fx, fy, tone = facets(16, 820 + cav, 0.35, 0.30)
     tone = 0.94 + (tone - 0.98) * 0.5
     if material == "wood":
-        base_c = col * 0.55 + np.array([120, 72, 40], np.float32) * 0.45
+        # same bark as the solid branch, with patchy moss, so it reads as the same branch rotting away
+        base_c = col * 0.25 + np.array([132, 88, 50], np.float32) * 0.75
         grain = np.sin(YY * 1.3 + 5 * G.noise((R, R), 4.0, 830 + cav))
         base = base_c[None, None] * (tone + 0.15 * grain + 0.10 * g1)[..., None]
+        moss = np.clip((G.noise((R, R), 1.8, 831 + cav) - 0.25) * 2.0, 0, 1) * (YY < 2 * K)
+        base = base * (1 - 0.5 * moss[..., None]) + (col * 0.9)[None, None] * (0.5 * moss[..., None])
         fx, fy = fx * 0.5, fy * 0.5
     else:
         base_c = col * 0.94 + np.array([150, 110, 80], np.float32) * 0.06
