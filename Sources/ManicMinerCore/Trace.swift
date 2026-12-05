@@ -96,50 +96,12 @@ public enum Trace {
         let screen = GameScreen(game: game)
         screen.onTitle = { out.log("TITLE \($0)") }
         screen.onFullscreen = { out.log("FULLSCREEN \($0)") }
-
-        var cmds: [(Int, [String])] = []
-        for raw in script.split(separator: "\n", omittingEmptySubsequences: false) {
-            let line = raw.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false).first.map(String.init)?
-                .trimmingCharacters(in: .whitespaces) ?? ""
-            if line.isEmpty { continue }
-            var parts = line.split(separator: " ", omittingEmptySubsequences: true).map(String.init)
-            let at = Int(parts.removeFirst().dropFirst())!
-            cmds.append((at, parts))
-        }
-
-        var win: (Float, Float) = (816, 678)
-        var dt: Float = 1.0 / 60.0
-        var keysDown = Set<String>()
-        var shift = false
-        var hover: Pos2?
+        let player = ScriptPlayer(script)
         for n in 0 ..< frames {
-            var fr = FrameInput()
-            var releaseAfter: [String] = []
-            for (at, c) in cmds where at == n {
-                switch c[0] {
-                case "down": fr.presses.append(c[1]); keysDown.insert(c[1])
-                case "up": keysDown.remove(c[1])
-                case "tap": fr.presses.append(c[1]); keysDown.insert(c[1]); releaseAfter.append(c[1])
-                case "shift": shift = c[1] == "1"
-                case "move": hover = Pos2(Float(c[1])!, Float(c[2])!)
-                case "click":
-                    let p = Pos2(Float(c[1])!, Float(c[2])!)
-                    hover = p
-                    fr.click = p
-                case "dt": dt = Float(c[1])!
-                case "complete": game.traceComplete()
-                case "willy": game.tracePlaceWilly(Int(c[1])!, UInt8(c[2])!)
-                case "win": win = (Float(c[1])!, Float(c[2])!)
-                default: fatalError("unknown command \(c[0])")
-                }
-            }
-            fr.keysDown = keysDown
-            fr.shift = shift
-            fr.hover = hover
+            let (fr, win, dt) = player.input(frame: n, game: game)
             out.log("F \(n)")
-            screen.frame(fr, painter, FRect(min: Pos2(0, 0), max: Pos2(win.0, win.1)), dt)
+            screen.frame(fr, painter, win, dt)
             out.log(stateLine(game))
-            for k in releaseAfter { keysDown.remove(k) }
         }
         return out.lines
     }
@@ -156,5 +118,56 @@ public enum Trace {
             h = h &* 0x100000001b3
         }
         return h
+    }
+}
+
+/// Plays a key script (the commands above) one frame at a time.
+public final class ScriptPlayer {
+    private var cmds: [Int: [[String]]] = [:]
+    private var win: (Float, Float) = (816, 678)
+    private var dt: Float = 1.0 / 60.0
+    private var keysDown = Set<String>()
+    private var shift = false
+    private var hover: Pos2?
+    private var releaseAfter: [String] = []
+
+    public init(_ script: String) {
+        for raw in script.split(separator: "\n", omittingEmptySubsequences: false) {
+            let line = raw.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false).first.map(String.init)?
+                .trimmingCharacters(in: .whitespaces) ?? ""
+            if line.isEmpty { continue }
+            var parts = line.split(separator: " ", omittingEmptySubsequences: true).map(String.init)
+            let at = Int(parts.removeFirst().dropFirst())!
+            cmds[at, default: []].append(parts)
+        }
+    }
+
+    /// The input, window rectangle and frame time for frame `n` (frames must be asked for in order).
+    public func input(frame n: Int, game: ManicMinerGame) -> (FrameInput, FRect, Float) {
+        for k in releaseAfter { keysDown.remove(k) }
+        releaseAfter = []
+        var fr = FrameInput()
+        for c in cmds[n] ?? [] {
+            switch c[0] {
+            case "down": fr.presses.append(c[1]); keysDown.insert(c[1])
+            case "up": keysDown.remove(c[1])
+            case "tap": fr.presses.append(c[1]); keysDown.insert(c[1]); releaseAfter.append(c[1])
+            case "shift": shift = c[1] == "1"
+            case "move": hover = Pos2(Float(c[1])!, Float(c[2])!)
+            case "click":
+                let p = Pos2(Float(c[1])!, Float(c[2])!)
+                hover = p
+                fr.click = p
+            case "dt": dt = Float(c[1])!
+            case "complete": game.traceComplete()
+            case "willy": game.tracePlaceWilly(Int(c[1])!, UInt8(c[2])!)
+            case "win": win = (Float(c[1])!, Float(c[2])!)
+            default: fatalError("unknown command \(c[0])")
+            }
+        }
+        fr.keysDown = keysDown
+        fr.shift = shift
+        fr.hover = hover
+        return (fr, FRect(min: Pos2(0, 0), max: Pos2(win.0, win.1)), dt)
     }
 }
