@@ -1,1 +1,265 @@
-print("stub")
+// Manic Miner for macOS: the window, the frame loop, the keys and the mouse. Each repaint runs one
+// frame of GameScreen, as the Rust version's eframe app did.
+//
+//   ManicMinerApp                                  play
+//   ManicMinerApp --snapshot SCRIPT FRAMES OUT.png [orig]
+//                                                  play a key script (see Trace.swift) without a
+//                                                  window and save the last frame at twice the size
+
+import AppKit
+import ManicMinerCore
+import QuartzCore
+
+/// ManicMiner.bin and the assets folder: in the app's Resources, or (run unbundled) in the
+/// current folder's Original_Source and assets.
+enum Resources {
+    static var base: URL {
+        if let r = Bundle.main.resourceURL, FileManager.default.fileExists(atPath: r.appendingPathComponent("ManicMiner.bin").path) {
+            return r
+        }
+        return URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+    }
+
+    static func gameData() -> GameData? {
+        GameData(contentsOf: base.appendingPathComponent("ManicMiner.bin"))
+            ?? GameData(contentsOf: base.appendingPathComponent("Original_Source/ManicMiner.bin"))
+    }
+
+    static var assets: URL { base.appendingPathComponent("assets") }
+}
+
+/// Mac key codes to the key names egui gave the Rust version (letters and digits by their place
+/// on the keyboard).
+enum Keys {
+    static let names: [UInt16: String] = [
+        0: "A", 11: "B", 8: "C", 2: "D", 14: "E", 3: "F", 5: "G", 4: "H", 34: "I", 38: "J", 40: "K", 37: "L", 46: "M",
+        45: "N", 31: "O", 35: "P", 12: "Q", 15: "R", 1: "S", 17: "T", 32: "U", 9: "V", 13: "W", 7: "X", 16: "Y", 6: "Z",
+        29: "0", 18: "1", 19: "2", 20: "3", 21: "4", 23: "5", 22: "6", 26: "7", 28: "8", 25: "9",
+        82: "0", 83: "1", 84: "2", 85: "3", 86: "4", 87: "5", 88: "6", 89: "7", 91: "8", 92: "9",
+        123: "Left", 124: "Right", 125: "Down", 126: "Up", 49: "Space", 36: "Enter", 76: "Enter", 53: "Escape",
+        48: "Tab", 51: "Backspace", 117: "Delete", 115: "Home", 119: "End", 116: "PageUp", 121: "PageDown",
+        27: "Minus", 24: "Equals", 33: "OpenBracket", 30: "CloseBracket", 41: "Semicolon", 39: "Quote",
+        43: "Comma", 47: "Period", 44: "Slash", 42: "Backslash", 50: "Backtick",
+        122: "F1", 120: "F2", 99: "F3", 118: "F4", 96: "F5", 97: "F6", 98: "F7", 100: "F8", 101: "F9", 109: "F10",
+        103: "F11", 111: "F12",
+    ]
+}
+
+final class GameView: NSView {
+    weak var app: AppDelegate?
+
+    override var isFlipped: Bool { true }
+    override var acceptsFirstResponder: Bool { true }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func draw(_ dirtyRect: NSRect) {
+        guard let app, let ctx = NSGraphicsContext.current?.cgContext else { return }
+        app.drawFrame(ctx, bounds.size)
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        for t in trackingAreas { removeTrackingArea(t) }
+        addTrackingArea(NSTrackingArea(rect: bounds, options: [.mouseMoved, .activeInKeyWindow, .inVisibleRect, .mouseEnteredAndExited],
+                                       owner: self, userInfo: nil))
+    }
+
+    override func keyDown(with event: NSEvent) {
+        if event.modifierFlags.contains(.command) { super.keyDown(with: event); return }
+        guard let name = Keys.names[event.keyCode] else { return }
+        if !event.isARepeat { app?.presses.append(name) }
+        app?.keysDown.insert(name)
+    }
+
+    override func keyUp(with event: NSEvent) {
+        if let name = Keys.names[event.keyCode] { app?.keysDown.remove(name) }
+    }
+
+    override func flagsChanged(with event: NSEvent) { app?.shift = event.modifierFlags.contains(.shift) }
+
+    private func point(_ e: NSEvent) -> Pos2 {
+        let p = convert(e.locationInWindow, from: nil)
+        return Pos2(Float(p.x), Float(p.y))
+    }
+
+    override func mouseMoved(with event: NSEvent) { app?.hover = point(event) }
+    override func mouseDragged(with event: NSEvent) { app?.hover = point(event) }
+    override func mouseExited(with event: NSEvent) { app?.hover = nil }
+    override func mouseDown(with event: NSEvent) { app?.hover = point(event); app?.mouseIsDown = true }
+    override func mouseUp(with event: NSEvent) {
+        let p = point(event)
+        app?.hover = p
+        if app?.mouseIsDown == true { app?.click = p }
+        app?.mouseIsDown = false
+    }
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
+    var window: NSWindow!
+    var view: GameView!
+    let game: ManicMinerGame
+    let screen: GameScreen
+    let audio = MixerAudio()
+    let painter = CGPainter()
+    private var displayLink: CADisplayLink?
+    private var lastTime: CFTimeInterval = 0
+
+    var presses: [String] = []
+    var keysDown = Set<String>()
+    var shift = false
+    var hover: Pos2?
+    var click: Pos2?
+    var mouseIsDown = false
+
+    init(data: GameData) {
+        game = ManicMinerGame(data: data, hiresMode: true, assetsDir: Resources.assets, soundOutput: audio)
+        screen = GameScreen(game: game)
+        super.init()
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        buildMenu()
+        let size = NSSize(width: CGFloat(totalWidth * 3), height: CGFloat(totalHeight * 3) + CGFloat(stripHeight))
+        window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .closable, .miniaturizable, .resizable],
+                          backing: .buffered, defer: false)
+        window.title = "Manic Miner — Hi-Res Edition"
+        window.collectionBehavior = [.fullScreenPrimary]
+        window.contentMinSize = NSSize(width: CGFloat(totalWidth), height: CGFloat(totalHeight) + CGFloat(stripHeight))
+        window.backgroundColor = .black
+        window.colorSpace = .sRGB
+        window.delegate = self
+        window.acceptsMouseMovedEvents = true
+        window.center()
+
+        view = GameView(frame: NSRect(origin: .zero, size: size))
+        view.app = self
+        view.autoresizingMask = [.width, .height]
+        window.contentView = view
+        window.makeKeyAndOrderFront(nil)
+        window.makeFirstResponder(view)
+
+        screen.onTitle = { [weak self] t in
+            if self?.window.title != t { self?.window.title = t }
+        }
+        screen.onFullscreen = { [weak self] on in
+            guard let w = self?.window else { return }
+            if w.styleMask.contains(.fullScreen) != on { w.toggleFullScreen(nil) }
+        }
+
+        let link = view.displayLink(target: self, selector: #selector(tick(_:)))
+        link.add(to: .main, forMode: .common)
+        displayLink = link
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+
+    /// Keys held when the app loses focus would otherwise stay down.
+    func applicationDidResignActive(_ notification: Notification) {
+        keysDown.removeAll()
+        shift = false
+    }
+
+    // The game's full-screen setting follows the window when it is changed with the green button.
+    func windowDidEnterFullScreen(_ notification: Notification) { game.fullscreen = true }
+    func windowDidExitFullScreen(_ notification: Notification) { game.fullscreen = false }
+
+    private func buildMenu() {
+        let main = NSMenu()
+        let appItem = NSMenuItem()
+        main.addItem(appItem)
+        let appMenu = NSMenu()
+        appMenu.addItem(withTitle: "About Manic Miner", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        appMenu.addItem(.separator())
+        appMenu.addItem(withTitle: "Hide Manic Miner", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        appMenu.addItem(.separator())
+        appMenu.addItem(withTitle: "Quit Manic Miner", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appItem.submenu = appMenu
+
+        let viewItem = NSMenuItem()
+        main.addItem(viewItem)
+        let viewMenu = NSMenu(title: "View")
+        let fs = viewMenu.addItem(withTitle: "Toggle Full Screen", action: #selector(menuFullScreen), keyEquivalent: "f")
+        fs.keyEquivalentModifierMask = [.command, .control]
+        viewItem.submenu = viewMenu
+        NSApp.mainMenu = main
+    }
+
+    @objc func menuFullScreen() { window.toggleFullScreen(nil) }
+
+    @objc func tick(_ link: CADisplayLink) { view.needsDisplay = true }
+
+    /// One frame: the input since the last one, the game, and the drawing.
+    func drawFrame(_ ctx: CGContext, _ size: CGSize) {
+        let now = CACurrentMediaTime()
+        let dt = lastTime == 0 ? Float(1.0 / 60.0) : Float(now - lastTime)
+        lastTime = now
+
+        var fr = FrameInput()
+        fr.presses = presses
+        fr.keysDown = keysDown
+        fr.shift = shift
+        fr.hover = hover
+        fr.click = click
+        presses = []
+        click = nil
+
+        painter.ctx = ctx
+        screen.frame(fr, painter, FRect(min: Pos2(0, 0), max: Pos2(Float(size.width), Float(size.height))), dt)
+        painter.ctx = nil
+    }
+}
+
+// MARK: - Snapshot
+
+enum Snapshot {
+    static func run(script path: String, frames: Int, out: String, hires: Bool, data: GameData) {
+        guard let script = try? String(contentsOfFile: path, encoding: .utf8) else {
+            FileHandle.standardError.write("cannot read \(path)\n".data(using: .utf8)!)
+            exit(1)
+        }
+        let game = ManicMinerGame(data: data, hiresMode: hires, assetsDir: Resources.assets, soundOutput: nil)
+        let screen = GameScreen(game: game)
+        let painter = CGPainter()
+        let player = ScriptPlayer(script)
+        let scale: CGFloat = 2
+        var ctx: CGContext?
+        for n in 0 ..< frames {
+            let (fr, win, dt) = player.input(frame: n, game: game)
+            let w = Int(CGFloat(win.width) * scale), h = Int(CGFloat(win.height) * scale)
+            if ctx?.width != w || ctx?.height != h {
+                ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
+                                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+                ctx?.translateBy(x: 0, y: CGFloat(h))
+                ctx?.scaleBy(x: scale, y: -scale)
+            }
+            ctx?.setFillColor(CGColor(gray: 0, alpha: 1))
+            ctx?.fill(CGRect(x: 0, y: 0, width: CGFloat(win.width), height: CGFloat(win.height)))
+            painter.ctx = ctx
+            screen.frame(fr, painter, win, dt)
+        }
+        guard let img = ctx?.makeImage(), let dest = CGImageDestinationCreateWithURL(URL(fileURLWithPath: out) as CFURL, "public.png" as CFString, 1, nil) else {
+            exit(1)
+        }
+        CGImageDestinationAddImage(dest, img, nil)
+        CGImageDestinationFinalize(dest)
+    }
+}
+
+// MARK: - Entry
+
+guard let data = Resources.gameData() else {
+    FileHandle.standardError.write("ManicMiner.bin not found\n".data(using: .utf8)!)
+    exit(1)
+}
+let args = CommandLine.arguments
+if let i = args.firstIndex(of: "--snapshot"), i + 3 < args.count, let frames = Int(args[i + 2]) {
+    Snapshot.run(script: args[i + 1], frames: frames, out: args[i + 3], hires: !(i + 4 < args.count && args[i + 4] == "orig"), data: data)
+    exit(0)
+}
+
+let app = NSApplication.shared
+app.setActivationPolicy(.regular)
+let delegate = AppDelegate(data: data)
+app.delegate = delegate
+app.run()
