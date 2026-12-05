@@ -1,24 +1,84 @@
-# Manic Miner
-Python and Rust builds of the Spectrum Manic Miner to run under macOS (Tested with 27.2.1)
+# Manic Miner (macOS Native Edition) — v2.0
 
-<img width="350" height="310" alt="LO_RES Title Screen" src="https://github.com/user-attachments/assets/507fe1c9-d94c-4c80-976e-f640b396fd8e" />
-<img width="350" height="310" alt="HI_RES Title Screen" src="https://github.com/user-attachments/assets/045cf05e-3eff-4925-becf-f08ab76f972b" />
+A Mac version of **Matthew Smith's *Manic Miner***, the 1983 ZX Spectrum game, built in Swift with **AppKit** and **AVFoundation**. It uses no third-party code and downloads nothing.
 
-Both a authentic look and feel Spectrum graphics/Sound version and a Higher Res Graphics and Sound mode available in both language versions
+Guide Miner Willy through 20 caverns. In each one, collect the flashing items before the air runs out, then get to the portal, which only opens once every item has gone. Watch out for the guardians, poisonous plants, crumbling floors and conveyor belts.
 
-<img width="350" height="310" alt="LO_RES Level 1" src="https://github.com/user-attachments/assets/98b74517-680c-4118-8a9a-92800322d52d" />
-<img width="350" height="310" alt="HI_RES Level 1" src="https://github.com/user-attachments/assets/f43bef89-4986-44a7-a9c2-42ccb5e03382" />
+The game runs on the original's own data: the caverns, guardians and tunes come from the Spectrum game's 64K memory image. Play it with the **ZX Spectrum 48K picture and beeper**, or switch at any time to a **Hi-Res picture** with drawn art and softer, modern sounds (`F12`).
 
-## First Launch on macOS (Gatekeeper)
+## Gallery
 
-Because the pre-built `.app` downloads on the [Releases](https://github.com/Redbreva/Manic-Miner/releases) page are ad-hoc signed (not notarized with a paid Apple Developer ID), macOS will show *"Apple could not verify ... is free of malware"* the first time you open a downloaded copy.
+| Title Screen (Spectrum) | Title Screen (Hi-Res) | Central Cavern (Spectrum) |
+|---|---|---|
+| ![Spectrum title](docs/00_spectrum_title.png) | ![Hi-Res title](docs/01_hires_title.png) | ![Spectrum Central Cavern](docs/02_spectrum_central.png) |
 
-To allow it (one-time only):
-1. Click **Done** on the warning dialog.
-2. Open **System Settings → Privacy & Security**, scroll down to **Security**, and click **Open Anyway**.
+| Central Cavern (Hi-Res) | Miner Willy meets the Kong Beast | The Final Barrier |
+|---|---|---|
+| ![Hi-Res Central Cavern](docs/03_hires_central.png) | ![Kong Beast](docs/04_hires_kong_demo.png) | ![The Final Barrier](docs/05_hires_final_barrier.png) |
 
-Alternatively, remove the download quarantine attribute in Terminal:
+| Skylab Landing Bay | Solar Power Generator | Eugene's Lair |
+|---|---|---|
+| ![Skylab Landing Bay](docs/06_hires_skylab.png) | ![Solar Power Generator](docs/07_hires_solar.png) | ![Eugene's Lair](docs/08_hires_eugene.png) |
+
+| Game Over |
+|---|
+| ![Game over](docs/09_hires_game_over.png) |
+
+## Downloads
+
+| Release | What | Files |
+|---|---|---|
+| **v2.0** | Native Swift app (this code) | `Manic-Miner-v2.0-macOS-arm64.dmg` / `.zip` |
+| **v1.0** | The earlier Python and Rust versions, for Mac | `Manic-Miner-v1.0-Python-macOS-arm64.zip`, `Manic-Miner-v1.0-Rust-macOS-arm64.zip` |
+
+Both are on the [Releases](../../releases) page. The app needs a Mac with Apple silicon and macOS 14 or later. It is ad hoc signed, not notarised: the first time, right-click **Manic Miner.app** and choose **Open** (or allow it in **System Settings › Privacy & Security**).
+
+A full illustrated guide is in [`Manic_Miner_UserGuide.docx`](Manic_Miner_UserGuide.docx), and every control is in [`CONTROLS.md`](CONTROLS.md).
+
+## What's New in v2.0
+
+- **Native Swift app**: one small app with no Python or Rust runtime. The picture keeps its shape as the window is resized (`F10` or `Ctrl+Cmd+F` for full screen).
+- **Proven against v1.0**: the Swift and Rust versions give byte-for-byte identical logs for 14,220 scripted frames covering the title screens, the demo through all 20 caverns, play in both pictures, the cheat, every function key, the key strip and two game overs: every drawing call, every picture and every sound.
+- **Steadier Hi-Res text**: v1.0 drew the Hi-Res text in a random order, so an old score could sometimes show over the new one. It is now drawn in a fixed order.
+
+## Key Features
+
+- **Two pictures and two sound sets (`F12`)**: the Spectrum screen (256×192 with its border) and beeper, or a Hi-Res picture with drawn tiles, guardians and title art and modern sounds.
+- **All 20 caverns** from the original, with the title tune, the in-game music, the demo and the swordfish ending.
+- **Function keys**: choose any cavern (`F5` / `F6`), retry a cavern (`F9`), change the speed (`F8`), switch the cheat on (`F7`), or watch the demo (`F11`). Every function key also has a button on the red strip under the picture.
+- **The original's cheat**: type `6031769` during a game, then hold `6` and press keys `1`–`5` to jump between caverns.
+
+## Controls
+
+- **Move**: `←` `→`, or the Spectrum keys `Q` `E` `T` `U` `O` (left) and `W` `R` `Y` `I` (right) · **Jump**: `Space`, `↑`, `Shift`, `Z`–`M`, `0` or `7`
+- **Game**: `Enter` start · `A`–`G` or `P` pause · `H`–`L` music on or off · `Esc` (or `Shift+Space`) back to the title screen
+- **Function keys** (`F1`–`F12`, or click the red strip under the picture): start / title · pause · music · sound · previous cavern · next cavern · cheat · speed · retry cavern · full screen · demo · Spectrum / Hi-Res
+
+On a Mac keyboard you may need to hold `fn` for the function keys, and macOS may use some of them itself; the strip's buttons always work.
+
+## Building from Source
+
 ```bash
-xattr -dr com.apple.quarantine "/path/to/Manic Miner.app"
+./run_tests.sh          # the proof tests (about 20 seconds)
+./bundle_app.sh         # ~/Developer/Builds/Manic-Miner/Manic Miner.app
+./package_release.sh 2.0
 ```
 
+Everything builds outside iCloud Drive, in `~/Developer/Builds/Manic-Miner` (`MANIC_MINER_BUILD_DIR` to change it). `docs/make_gallery.sh` renders the gallery pictures with the app's `--snapshot` option.
+
+## Project Structure
+
+- [`Sources/ManicMinerCore/`](Sources/ManicMinerCore/): the game, with no Mac frameworks
+  - `Data.swift`: the original's memory image and the parts the game reads from it
+  - `Game.swift`: the caverns, Willy, the guardians, the title screen, the demo and the function keys
+  - `Spectrum.swift`, `Font.swift`: the Spectrum screen, its colours and its font
+  - `HiResArt.swift`: the Hi-Res art, loaded from `assets/`
+  - `Sound.swift`: the beeper and modern sounds
+  - `Screen.swift`, `KeyStrip.swift`, `Painter.swift`: the window layout, the function-key strip and the drawing calls
+  - `Trace.swift`: the proof log and the key-script player
+- [`Sources/ManicMinerApp/`](Sources/ManicMinerApp/): the Mac app (window, Core Graphics drawing, sound, keys, snapshots)
+- [`Sources/ManicMinerTrace/`](Sources/ManicMinerTrace/): `manic-miner-trace`, which prints the proof log
+- [`Tests/`](Tests/): the proof tests and their key scripts, with the v1.0 Rust results pinned
+- [`Original_Source/`](Original_Source/): `ManicMiner.bin`, the original's 64K memory image, and its disassembly
+- [`assets/`](assets/): the Hi-Res and Spectrum-size art and the app icon
+- [`docs/`](docs/): the gallery; [`docs/guide/`](docs/guide/): the guide's source. Edit `Manic_Miner_UserGuide.md` and run `build_guide.py` (it needs `wordcraft-cli`); don't edit the .docx, as a rebuild replaces it.

@@ -1,0 +1,2 @@
+# The title screen: nothing pressed.
+@0 dt 0.0333333
