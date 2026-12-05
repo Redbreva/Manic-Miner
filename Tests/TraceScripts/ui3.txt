@@ -1,0 +1,97 @@
+# Hi-Res picture and sounds (run for 7,260 frames): cavern 0's items and portal (air bonus), The Final
+# Barrier completed (swordfish, fanfare), both Kong Beast caverns (switches, wall, the Kong's fall),
+# vertical guardians, Skylabs, the Solar Power Generator's beam, Eugene's Lair completed past 10,000
+# (extra life), then Willy loses every life in Eugene's Lair for the Hi-Res game over and title.
+@0 dt 0.0333333
+@10 tap F1
+@30 willy 9 0
+@33 willy 418 208
+@42 willy 29 0
+@45 willy 418 208
+@54 willy 48 16
+@57 willy 418 208
+@66 willy 152 64
+@69 willy 418 208
+@78 willy 222 96
+@81 willy 418 208
+@90 willy 445 208   # into the open portal
+# The Final Barrier (F5 twice: cavern 1, 0, 19): items, then the portal (swordfish, fanfare, air bonus)
+@1910 tap F5
+@1915 tap F5
+@1930 willy 183 80
+@1933 willy 443 208
+@1942 willy 222 96
+@1945 willy 443 208
+@1954 willy 362 176
+@1957 willy 443 208
+@1966 willy 366 176
+@1969 willy 443 208
+@1978 willy 371 176
+@1981 willy 443 208
+@1990 willy 179 80
+# Kong Beast: the left switch opens the wall, the right one drops the Kong
+@3870 tap F6
+@3875 tap F6
+@3880 tap F6
+@3885 tap F6
+@3890 tap F6
+@3895 tap F6
+@3900 tap F6
+@3915 willy 6 0
+@3918 willy 106 48
+@3930 willy 18 0
+@3933 willy 106 48
+# The Return of the Alien Kong Beast
+@4115 tap F6
+@4120 tap F6
+@4125 tap F6
+@4130 tap F6
+@4145 willy 6 0
+@4148 willy 106 48
+@4160 willy 18 0
+@4163 willy 106 48
+# Vertical guardians, Skylabs, the light beam
+@4345 tap F6
+@4450 tap F6
+@4555 tap F6
+@4560 tap F6
+@4565 tap F6
+@4570 tap F6
+@4575 tap F6
+# Eugene's Lair: collect the items, into the portal (over 10,000: extra life), into the next cavern
+@4730 tap F6
+@4735 tap F6
+@4740 tap F6
+@4745 tap F6
+@4750 tap F6
+@4755 tap F6
+@4770 willy 62 16
+@4773 willy 97 48
+@4782 willy 202 96
+@4785 willy 97 48
+@4794 willy 253 112
+@4797 willy 97 48
+@4806 willy 391 192
+@4809 willy 97 48
+@4818 willy 393 192
+@4821 willy 431 208
+# Back to Eugene's Lair, where Willy's start is in a guardian's path, until the game is over
+@6620 tap F6
+@6625 tap F6
+@6630 tap F6
+@6635 tap F6
+@6640 tap F6
+@6645 tap F6
+@6650 tap F6
+@6655 tap F6
+@6660 tap F6
+@6665 tap F6
+@6670 tap F6
+@6675 tap F6
+@6680 tap F6
+@6685 tap F6
+@6690 tap F6
+@6695 tap F6
+@6700 tap F6
+@6705 tap F6
+@6710 tap F6

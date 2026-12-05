@@ -1,0 +1,11 @@
+# Hi-Res title and demo (run for 5,060 frames): the title tune, the scrolling banner, the demo through
+# all 20 caverns, hovering over the key strip, a larger window and back, then A returns to the title.
+@0 dt 0.0333333
+@200 move 100 660
+@400 move 400 660
+@600 move 790 660
+@900 win 1200 900
+@1000 move 600 870
+@1200 win 816 678
+@1300 move 10 10
+@4990 tap A

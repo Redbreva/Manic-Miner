@@ -1,0 +1,96 @@
+# Spectrum (ORIG 48K) picture and beeper: play cavern 0, lose all three lives, the game over
+# sequence, then the cheat code, teleports, pause, music, the function keys and the key strip.
+@0 dt 0.0333333
+@10 tap Enter
+@20 down Right
+@200 up Right
+@210 down Left
+@300 down Space
+@303 up Space
+@400 up Left
+@420 down Right
+@425 down Up
+@430 up Up
+@600 up Right
+@520 down Left
+@524 down Z
+@527 up Z
+@560 up Left
+@570 down W
+@575 shift 1
+@578 shift 0
+@640 up W
+# game over runs; back at the title, start again and type the cheat code
+@1200 tap Space
+@1210 tap 6
+@1212 tap 0
+@1214 tap 3
+@1216 tap 1
+@1218 tap 7
+@1220 tap 6
+@1222 tap 9
+# teleport: 6 with 1 and 3 (cavern 5), then 6 with 2 and 4 and 5 (cavern 26: ignored), 6 with 5 (16)
+@1240 down 6
+@1240 down 1
+@1240 down 3
+@1242 up 1
+@1242 up 3
+@1242 up 6
+@1260 down 6
+@1260 down 2
+@1260 down 4
+@1260 down 5
+@1262 up 6
+@1262 up 2
+@1262 up 4
+@1262 up 5
+@1280 down 6
+@1280 down 5
+@1282 up 5
+@1282 up 6
+# pause and resume, music off and on
+@1300 down A
+@1302 up A
+@1320 down Left
+@1322 up Left
+@1330 down H
+@1333 up H
+@1345 down K
+@1347 up K
+# function keys
+@1360 tap F2
+@1370 tap F2
+@1380 tap F3
+@1390 tap F4
+@1400 tap F4
+@1410 tap F5
+@1420 tap F6
+@1430 tap F6
+@1440 tap F7
+@1450 tap F8
+@1460 tap F8
+@1470 tap F9
+@1480 tap F10
+@1490 tap F10
+@1500 tap F8
+@1510 tap F7
+@1520 tap F11
+@1560 tap Q
+@1580 tap F1
+@1600 tap F1
+# the key strip: hover and click the buttons, in a smaller window
+@1640 move 39 651
+@1650 click 106 651
+@1660 click 106 651
+@1670 move 776 651
+@1680 win 600 500
+@1690 click 30 470
+@1700 win 816 678
+@1710 click 776 651
+@1720 click 709 651
+@1760 shift 1
+@1761 down Space
+@1763 up Space
+@1763 shift 0
+@1800 tap Enter
+@1820 tap Escape
