@@ -1,4 +1,4 @@
-# Specie_ManicMiner
+# Manic Miner
 Python and Rust builds of the Spectrum Manic Miner to run under macOS (Tested with 27.2.1)
 
 <img width="350" height="310" alt="LO_RES Title Screen" src="https://github.com/user-attachments/assets/507fe1c9-d94c-4c80-976e-f640b396fd8e" />
@@ -11,7 +11,7 @@ Both a authentic look and feel Spectrum graphics/Sound version and a Higher Res 
 
 ## First Launch on macOS (Gatekeeper)
 
-Because the pre-built `.app` downloads on the [Releases](https://github.com/Redbreva/Specie_ManicMiner/releases) page are ad-hoc signed (not notarized with a paid Apple Developer ID), macOS will show *"Apple could not verify ... is free of malware"* the first time you open a downloaded copy.
+Because the pre-built `.app` downloads on the [Releases](https://github.com/Redbreva/Manic-Miner/releases) page are ad-hoc signed (not notarized with a paid Apple Developer ID), macOS will show *"Apple could not verify ... is free of malware"* the first time you open a downloaded copy.
 
 To allow it (one-time only):
 1. Click **Done** on the warning dialog.
