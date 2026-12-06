@@ -33,8 +33,6 @@ The game runs on the original's own data: the caverns, guardians and tunes come 
 
 Both are on the [Releases](../../releases) page. The app needs a Mac with Apple silicon and macOS 14 or later. It is ad hoc signed, not notarised: the first time, right-click **Manic Miner.app** and choose **Open** (or allow it in **System Settings › Privacy & Security**).
 
-A full illustrated guide, `Manic_Miner_UserGuide.pdf`, is packed beside the app in the release downloads (from the next release on), and every control is in [`CONTROLS.md`](CONTROLS.md).
-
 ## What's New in v2.0
 
 - **Native Swift app**: one small app with no Python or Rust runtime. The picture keeps its shape as the window is resized (`F10` or `Ctrl+Cmd+F` for full screen).
@@ -50,13 +48,21 @@ A full illustrated guide, `Manic_Miner_UserGuide.pdf`, is packed beside the app 
 
 ## Controls
 
+Every key and controller button is listed in [`CONTROLS.md`](CONTROLS.md).
+
 - **Move**: `←` `→`, or the Spectrum keys `Q` `E` `T` `U` `O` (left) and `W` `R` `Y` `I` (right) · **Jump**: `Space`, `↑`, `Shift`, `Z`–`M`, `0` or `7`
 - **Game**: `Enter` start · `A`–`G` or `P` pause · `H`–`L` music on or off · `Esc` (or `Shift+Space`) back to the title screen
 - **Function keys** (`F1`–`F12`, or click the red strip under the picture): start / title · pause · music · sound · previous cavern · next cavern · cheat · speed · retry cavern · full screen · demo · Spectrum / Hi-Res
 
 On a Mac keyboard you may need to hold `fn` for the function keys, and macOS may use some of them itself; the strip's buttons always work.
 
-## Building from Source
+## User Guide
+
+The illustrated user guide, `Manic_Miner_UserGuide.pdf`, is packed beside the app in the release downloads (from the next release on).
+
+It is built from `docs/guide/Manic_Miner_UserGuide.md` by `python3 docs/guide/build_guide.py` (it needs `wordcraft-cli`, and Swift to check the page layout). Edit the Markdown, not the PDF: the PDF is not kept in the repository, and `./package_release.sh` rebuilds it.
+
+## Building & Testing
 
 ```bash
 ./run_tests.sh          # the proof tests (about 20 seconds)
@@ -81,4 +87,4 @@ Everything builds outside iCloud Drive, in `~/Developer/Builds/Manic-Miner` (`MA
 - [`Tests/`](Tests/): the proof tests and their key scripts, with the v1.0 Rust results pinned
 - [`Original_Source/`](Original_Source/): `ManicMiner.bin`, the original's 64K memory image, and its disassembly
 - [`assets/`](assets/): the Hi-Res and Spectrum-size art and the app icon
-- [`docs/`](docs/): the gallery; [`docs/guide/`](docs/guide/): the guide's source. Edit `Manic_Miner_UserGuide.md` and run `python3 docs/guide/build_guide.py` (it needs `wordcraft-cli`). The PDF is not kept in the repository; `./package_release.sh` rebuilds it.
+- [`docs/`](docs/): the gallery; [`docs/guide/`](docs/guide/): the guide's source (see User Guide).
