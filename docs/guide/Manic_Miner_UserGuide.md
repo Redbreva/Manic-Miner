@@ -1,19 +1,16 @@
 ---
 title: Manic Miner
-subtitle: "macOS Native Edition, version 2.0: User Guide"
+subtitle: macOS Native Edition, version 2.0
+cover: ../02_spectrum_central.png
+cover_alt: Central Cavern, ZX Spectrum picture
+palette: 6B5300 A88400 FFF5CC
 ---
 
-A Mac version of Matthew Smith's **Manic Miner**, the 1983 game for the ZX Spectrum.
+A native macOS recreation of Matthew Smith’s 1983 ZX Spectrum platform game Manic Miner, built in Swift with AppKit and AVFoundation — zero external dependencies, and nothing is downloaded.
 
-It is built in Swift with Apple's own AppKit and AVFoundation. No third-party code was used, and nothing is downloaded.
-
-Miner Willy has found a lost mine full of treasure, and twenty caverns to get through. In each one you collect the flashing items before your air runs out, then make for the portal, which only opens once every item has gone. Guardians patrol the caverns, poisonous plants grow in them, floors crumble under your feet and conveyor belts carry you where you may not want to go.
-
-If you want a healthy dose of nostalgia, you can play with the Spectrum's own picture and beeper. However if your taste is for something a little more contemporary, you can switch at any time to a Hi-Res picture with drawn art and softer, modern sounds.
+You guide Miner Willy through the twenty caverns of a lost mine, collecting the flashing items before your air runs out, then making for the portal past guardians, poisonous plants, crumbling floors and conveyor belts. Play with the Spectrum’s own picture and beeper, or switch at any time to a Hi-Res picture with drawn art and softer, modern sounds.
 
 NOTE: The game runs on the original's own data. The caverns, the guardians and the tunes come from the Spectrum game's memory image.
-
-\blank
 
 # Background
 
