@@ -1,0 +1,5 @@
+# Exclude original ZX Spectrum disassembly from GitHub language statistics
+Original_Source/** linguist-vendored
+
+# Treat .asm files as Assembly rather than IBM HLASM
+*.asm linguist-language=Assembly
