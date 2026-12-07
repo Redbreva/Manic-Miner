@@ -98,6 +98,7 @@ public final class ManicMinerGame {
     public internal(set) var airborne: UInt8 = 0
     public internal(set) var willyAttrOff = 0
     public internal(set) var jumpCounter: UInt8 = 0
+    private var hiresWillyTurnTicks: UInt8 = 0
 
     var conveyorDir: UInt8 = 0
     var conveyorRow = 0
@@ -177,6 +178,7 @@ public final class ManicMinerGame {
         bannerIdx = 0
         bannerTimer = 0
         titleWillyFrame = 1
+        hiresWillyTurnTicks = 0
     }
 
     func startNewGame(_ demo: Bool) {
@@ -215,6 +217,7 @@ public final class ManicMinerGame {
         airborne = raw[0x26B]
         willyAttrOff = Int(le16(0x26C) &- 0x5C00) & 0x1FF
         jumpCounter = raw[0x26E]
+        hiresWillyTurnTicks = 0
 
         conveyorDir = raw[0x26F]
         (conveyorRow, conveyorCol) = screenBufAddrToRC(le16(0x270))
@@ -586,6 +589,7 @@ public final class ManicMinerGame {
         let convAttr = tileAttrs[4]
 
         if airborne == 1 {
+            hiresWillyTurnTicks = 0
             let delta = Int16(jumpCounter & 0xFE) - 8
             willyY2 = UInt8(truncatingIfNeeded: (Int16(willyY2) + delta) & 0xFF)
             updateWillyAttrOff()
@@ -658,8 +662,16 @@ public final class ManicMinerGame {
             if conveyorDir == 0 { moveLeft = true } else { moveRight = true }
         }
         let moveBits = (moveLeft ? 1 : 0) | ((moveRight ? 1 : 0) << 1)
+        let prevFacingLeft = (willyFlags & 1) != 0
         willyFlags = dirMovTable[(moveBits << 2) | (Int(willyFlags) & 3)]
+        let nowFacingLeft = (willyFlags & 1) != 0
+        if nowFacingLeft != prevFacingLeft && airborne == 0 {
+            hiresWillyTurnTicks = 2
+        } else if hiresWillyTurnTicks > 0 {
+            hiresWillyTurnTicks -= 1
+        }
         if input.jump {
+            hiresWillyTurnTicks = 0
             jumpCounter = 0
             airborne = 1
             audio.playModernJump()
@@ -1343,14 +1355,23 @@ public final class ManicMinerGame {
             }
         }
 
-        // Miner Willy
+        // Miner Willy (HiRes: 8-frame bipedal stride locked 1:1 to 8px steps, idle stance, and front pivot turn)
         if !isDemo {
             let facingLeft = (willyFlags & 1) != 0
+            let isMoving = (willyFlags & 0x02) != 0
             let wCol = willyAttrOff & 31
             let wSub = Int(willyFrame) & 3
             let wTotal = wCol * 4 + wSub
-            let wStep = facingLeft ? ((128 - wTotal) >> 1) & 3 : (wTotal >> 1) & 3
-            if let s = hiresArt.getWilly((facingLeft ? 4 : 0) + wStep) {
+            let wStep8 = facingLeft ? ((128 - wTotal) >> 1) & 7 : (wTotal >> 1) & 7
+            let wSprite: RGBASprite?
+            if hiresWillyTurnTicks > 0 && airborne == 0, let turnSpr = hiresArt.getWillyTurn() {
+                wSprite = turnSpr
+            } else if !isMoving && airborne == 0 {
+                wSprite = hiresArt.getWillyIdle(facingLeft: facingLeft)
+            } else {
+                wSprite = hiresArt.getWillyWalk(facingLeft: facingLeft, step: wStep8)
+            }
+            if let s = wSprite {
                 blitRGBA(&hiresCanvas, 1024, 512, s, wCol * 32 + wSub * 8 - 8, Int((willyY2 >> 1) & 0x7F) * 4)
             }
         }

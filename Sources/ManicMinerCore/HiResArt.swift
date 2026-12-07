@@ -165,6 +165,21 @@ public final class HiResArtBank {
 
     public func getWilly(_ frameIdx: Int) -> RGBASprite? { loadCached("WILLY-\(frameIdx & 7)", 64, 64) }
 
+    public func getWillyWalk(facingLeft: Bool, step: Int) -> RGBASprite? {
+        let key = facingLeft ? "WILLY-L-\(step & 7)" : "WILLY-R-\(step & 7)"
+        if let s = loadCached(key, 64, 64) { return s }
+        return getWilly((facingLeft ? 4 : 0) + ((step >> 1) & 3))
+    }
+
+    public func getWillyIdle(facingLeft: Bool) -> RGBASprite? {
+        if let s = loadCached(facingLeft ? "WILLY-IDLE-L" : "WILLY-IDLE-R", 64, 64) { return s }
+        return getWilly(facingLeft ? 5 : 1)
+    }
+
+    public func getWillyTurn() -> RGBASprite? {
+        loadCached("WILLY-TURN", 64, 64)
+    }
+
     /// The 1024x256 Hi-Res title picture (also the top third of The Final Barrier).
     func getTitlePicture() -> RGBASprite? { loadCached("TITLE-PICTURE", 1024, 256) }
 

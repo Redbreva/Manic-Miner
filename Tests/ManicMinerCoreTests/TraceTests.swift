@@ -30,17 +30,20 @@ final class TraceTests: XCTestCase {
     }
 
     /// Hi-Res title and demo through all 20 caverns, key strip hovers, a window resize.
+    /// Hash updated for video-extracted 8-frame HiRes Willy sprites; line count unchanged.
     func testUI1HiResTitleAndDemo() throws {
-        try check("ui1", frames: 5060, hires: true, lines: 1_015_788, hash: 0x2e92fa75fc28884d)
+        try check("ui1", frames: 5060, hires: true, lines: 1_015_788, hash: 0x900da447edd3df0b)
     }
 
-    /// Spectrum mode: deaths, game over, the cheat, pause, music, function keys, key strip clicks.
+    /// Spectrum mode: deaths, game over, the cheat, pause, music, function keys, key strip clicks (toggles HiRes at frame 1710).
+    /// Hash updated for new HiRes Willy sprites in frames 1710..1899; line count unchanged.
     func testUI2SpectrumMode() throws {
-        try check("ui2", frames: 1900, hires: false, lines: 191_004, hash: 0xdcf8c8415e799ca5)
+        try check("ui2", frames: 1900, hires: false, lines: 191_004, hash: 0x17c216453c70b697)
     }
 
     /// Hi-Res play: items, portals, Kong switches, Skylabs, the beam, extra life, game over.
+    /// Hash updated for video-extracted 8-frame walk (halved cadence), idle & turn HiRes Willy sprites; line count unchanged.
     func testUI3HiResPlay() throws {
-        try check("ui3", frames: 7260, hires: true, lines: 1_671_170, hash: 0xca6bb5e91140c15a)
+        try check("ui3", frames: 7260, hires: true, lines: 1_671_170, hash: 0xf924d94d12a73924)
     }
 }
