@@ -1,6 +1,6 @@
 ---
 title: Manic Miner
-subtitle: macOS Native Edition, version 2.0
+subtitle: macOS Native Edition, version 2.1
 cover: ../02_spectrum_central.png
 cover_alt: Central Cavern, ZX Spectrum picture
 palette: 6B5300 A88400 FFF5CC
@@ -39,7 +39,7 @@ Some features were added that were not in the original: the Hi-Res picture and s
 
 ## Installing
 
-1. Download **Manic-Miner-v2.0-macOS-arm64.dmg** (or the .zip) from the GitHub Releases page. The app needs a Mac with Apple silicon and macOS 14 or later.
+1. Download **Manic-Miner-v2.1-macOS-arm64.dmg** (or the .zip) from the GitHub Releases page. The app needs a Mac with Apple silicon and macOS 14 or later.
 2. Open the .dmg and drag **Manic Miner** onto Applications.
 3. The app is signed but not notarised by Apple. The first time, right-click **Manic Miner** and choose **Open**, then confirm. If macOS still refuses, open **System Settings › Privacy & Security** and click **Open Anyway**.
 
@@ -144,7 +144,7 @@ Drag the window to any size: the picture keeps its shape, with a border to fill 
 
 ## Spectrum or Hi-Res
 
-**F12** switches between the two at any time, even in the middle of a cavern. The Spectrum picture is the original's 256 by 192 screen and its coloured border, with the beeper's sounds. Hi-Res redraws the caverns, Willy, the guardians and the title screen with detailed art, and uses softer, modern sounds for jumping and falling.
+**F12** switches between the two at any time, even in the middle of a cavern. The Spectrum picture is the original's 256 by 192 screen and its coloured border, with the beeper's sounds. Hi-Res redraws the caverns, Willy, the guardians and the title screen with detailed art, and uses softer, modern sounds for jumping and falling. In Hi-Res, Willy walks with a smooth eight-step stride, stands still when he stops, and turns to face you as he changes direction.
 
 ## Choosing a Cavern
 

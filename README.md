@@ -1,4 +1,4 @@
-# Manic Miner (macOS Native Edition) — v2.0
+# Manic Miner (macOS Native Edition) — v2.1
 
 A Mac version of **Matthew Smith's *Manic Miner***, the 1983 ZX Spectrum game, built in Swift with **AppKit** and **AVFoundation**. It uses no third-party code and downloads nothing.
 
@@ -28,12 +28,19 @@ The game runs on the original's own data: the caverns, guardians and tunes come 
 
 | Release | What | Files |
 |---|---|---|
-| **v2.0** | Native Swift app (this code) | `Manic-Miner-v2.0-macOS-arm64.dmg` / `.zip` |
+| **v2.1** | Animated Hi-Res Willy (this code) | `Manic-Miner-v2.1-macOS-arm64.dmg` / `.zip` |
+| **v2.0** | First native Swift app | `Manic-Miner-v2.0-macOS-arm64.dmg` / `.zip` |
 | **v1.0** | The earlier Python and Rust versions, for Mac | `Manic-Miner-v1.0-Python-macOS-arm64.zip`, `Manic-Miner-v1.0-Rust-macOS-arm64.zip` |
 
 Both are on the [Releases](../../releases) page. The app needs a Mac with Apple silicon and macOS 14 or later. It is ad hoc signed, not notarised: the first time, right-click **Manic Miner.app** and choose **Open** (or allow it in **System Settings › Privacy & Security**).
 
-## What's New in v2.0
+## What's New in v2.1
+
+- **Animated Hi-Res Miner Willy**: an 8-frame walking stride, locked step for step to his movement, a standing pose when he stops, and a turn to face the front when he changes direction. The Spectrum picture is unchanged.
+- **New app icon** with the new Hi-Res Willy.
+- **User guide in the downloads**: `Manic_Miner_UserGuide.pdf`, an illustrated A4 guide, is now beside the app in the .dmg and .zip.
+
+## What Was New in v2.0
 
 - **Native Swift app**: one small app with no Python or Rust runtime. The picture keeps its shape as the window is resized (`F10` or `Ctrl+Cmd+F` for full screen).
 - **Proven against v1.0**: the Swift and Rust versions give byte-for-byte identical logs for 14,220 scripted frames covering the title screens, the demo through all 20 caverns, play in both pictures, the cheat, every function key, the key strip and two game overs: every drawing call, every picture and every sound.
@@ -58,7 +65,7 @@ On a Mac keyboard you may need to hold `fn` for the function keys, and macOS may
 
 ## User Guide
 
-The illustrated user guide, `Manic_Miner_UserGuide.pdf`, is packed beside the app in the release downloads (from the next release on).
+The illustrated user guide, `Manic_Miner_UserGuide.pdf`, is packed beside the app in the release downloads.
 
 It is built from `docs/guide/Manic_Miner_UserGuide.md` by `python3 docs/guide/build_guide.py` (it needs `wordcraft-cli`, and Swift to check the page layout). Edit the Markdown, not the PDF: the PDF is not kept in the repository, and `./package_release.sh` rebuilds it.
 
@@ -67,7 +74,7 @@ It is built from `docs/guide/Manic_Miner_UserGuide.md` by `python3 docs/guide/bu
 ```bash
 ./run_tests.sh          # the proof tests (about 20 seconds)
 ./bundle_app.sh         # ~/Developer/Builds/Manic-Miner/Manic Miner.app
-./package_release.sh 2.0
+./package_release.sh 2.1
 ```
 
 Everything builds outside iCloud Drive, in `~/Developer/Builds/Manic-Miner` (`MANIC_MINER_BUILD_DIR` to change it). `docs/make_gallery.sh` renders the gallery pictures with the app's `--snapshot` option.
