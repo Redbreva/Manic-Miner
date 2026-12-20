@@ -66,6 +66,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <string>public.app-category.arcade-games</string>
     <key>NSHighResolutionCapable</key>
     <true/>
+    <key>NSHumanReadableCopyright</key>
+    <string>Guide Miner Willy through 20 subterranean caverns before the air runs out in Matthew Smith's 1983 classic.</string>
 </dict>
 </plist>
 PLIST

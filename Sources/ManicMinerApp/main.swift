@@ -128,7 +128,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let size = NSSize(width: CGFloat(totalWidth * 3), height: CGFloat(totalHeight * 3) + CGFloat(stripHeight))
         window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .closable, .miniaturizable, .resizable],
                           backing: .buffered, defer: false)
-        window.title = "Manic Miner — Hi-Res Edition"
+        window.title = "Manic Miner"
         window.collectionBehavior = [.fullScreenPrimary]
         window.contentMinSize = NSSize(width: CGFloat(totalWidth), height: CGFloat(totalHeight) + CGFloat(stripHeight))
         window.backgroundColor = .black
@@ -145,7 +145,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         window.makeFirstResponder(view)
 
         screen.onTitle = { [weak self] t in
-            if self?.window.title != t { self?.window.title = t }
+            let clean = t.contains("PAUSED") ? "Manic Miner (Paused)" : "Manic Miner"
+            if self?.window.title != clean { self?.window.title = clean }
         }
         screen.onFullscreen = { [weak self] on in
             guard let w = self?.window else { return }
@@ -182,6 +183,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         appMenu.addItem(withTitle: "Quit Manic Miner", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = appMenu
 
+        let gameItem = NSMenuItem()
+        main.addItem(gameItem)
+        let gameMenu = NSMenu(title: "Game")
+        gameMenu.addItem(withTitle: "Pause / Resume (F2)", action: #selector(menuPause), keyEquivalent: "p")
+        gameMenu.addItem(withTitle: "Return to Title (Esc)", action: #selector(menuTitle), keyEquivalent: "")
+        gameItem.submenu = gameMenu
+
         let viewItem = NSMenuItem()
         main.addItem(viewItem)
         let viewMenu = NSMenu(title: "View")
@@ -191,6 +199,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         NSApp.mainMenu = main
     }
 
+    @objc func menuPause() { presses.append("F2") }
+    @objc func menuTitle() { presses.append("Escape") }
     @objc func menuFullScreen() { window.toggleFullScreen(nil) }
 
     @objc func tick(_ link: CADisplayLink) { view.needsDisplay = true }
