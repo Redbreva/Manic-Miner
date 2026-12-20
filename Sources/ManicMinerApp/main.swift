@@ -7,6 +7,8 @@
 //                                                  window and save the last frame at twice the size
 
 import AppKit
+import BBCController
+import GameController
 import ManicMinerCore
 import QuartzCore
 
@@ -101,6 +103,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let screen: GameScreen
     let audio = MixerAudio()
     let painter = CGPainter()
+    let controllerMonitor = BBCControllerMonitor()
+    lazy var controllerSession = BBCControllerSession(monitor: controllerMonitor, allowedModes: [.keys, .joystick])
+    private var prevPadStart = false
+    private var prevPadPause = false
     private var displayLink: CADisplayLink?
     private var lastTime: CFTimeInterval = 0
 
@@ -204,9 +210,103 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         presses = []
         click = nil
 
+        controllerMonitor.refreshController()
+        if controllerMonitor.hasController && controllerSession.mode == .keys {
+            controllerSession.selectMode(.joystick)
+        }
+        let ctrlTick = controllerSession.tick(
+            dt: Double(dt),
+            isPlaying: game.state == .playing,
+            isPaused: game.state == .paused,
+            allowBatteryPopup: game.state == .playing || game.state == .paused
+        )
+        if ctrlTick.shouldAutoPause && game.state == .playing {
+            fr.presses.append("F2")
+        }
+        if !fr.presses.isEmpty && game.state == .paused {
+            controllerSession.clearPauseBanner()
+        }
+        if let pad = controllerMonitor.extendedGamepad {
+            if pad.dpad.left.isPressed || pad.leftThumbstick.xAxis.value < -0.35 {
+                fr.keysDown.insert("Left")
+            }
+            if pad.dpad.right.isPressed || pad.leftThumbstick.xAxis.value > 0.35 {
+                fr.keysDown.insert("Right")
+            }
+            let startNow = pad.buttonA.isPressed || pad.buttonX.isPressed || pad.rightShoulder.isPressed || pad.rightTrigger.value > 0.3
+            if startNow {
+                fr.keysDown.insert("Space")
+                if !prevPadStart {
+                    fr.presses.append("Space")
+                    controllerSession.clearPauseBanner()
+                }
+            }
+            prevPadStart = startNow
+            let pauseNow = pad.buttonMenu.isPressed
+            if pauseNow && !prevPadPause {
+                fr.presses.append("F2")
+                controllerSession.clearPauseBanner()
+            }
+            prevPadPause = pauseNow
+        } else {
+            prevPadStart = false
+            prevPadPause = false
+        }
+
         painter.ctx = ctx
         screen.frame(fr, painter, FRect(min: Pos2(0, 0), max: Pos2(Float(size.width), Float(size.height))), dt)
         painter.ctx = nil
+
+        drawControllerOverlays(ctx, size: size)
+    }
+
+    private func drawControllerOverlays(_ ctx: CGContext, size: CGSize) {
+        if controllerSession.showLowBatteryBanner {
+            drawPill(ctx, size: size, y: 14, text: "CONTROLLER BATTERY LOW: \(controllerSession.lowBatteryToastPercent)%",
+                     bg: NSColor(calibratedRed: 0.24, green: 0.09, blue: 0.03, alpha: 0.94),
+                     fg: NSColor(calibratedRed: 1.0, green: 0.80, blue: 0.28, alpha: 1))
+        } else if game.state == .paused && controllerSession.pauseBanner != .none {
+            let batterySuffix = controllerMonitor.battery.map { "  (JOYSTICK \($0.percent)%)" } ?? ""
+            let msg: String
+            let fg: NSColor
+            switch controllerSession.pauseBanner {
+            case .disconnected:
+                msg = "CONTROLLER DISCONNECTED - PRESS SPACE / RECONNECT"
+                fg = NSColor(calibratedRed: 1.0, green: 0.42, blue: 0.28, alpha: 1)
+            case .reconnected:
+                msg = "CONTROLLER RECONNECTED - PRESS SPACE / MENU\(batterySuffix)"
+                fg = NSColor(calibratedRed: 0.45, green: 0.96, blue: 0.44, alpha: 1)
+            case .none:
+                return
+            }
+            drawPill(ctx, size: size, y: 14, text: msg,
+                     bg: NSColor(calibratedRed: 0.05, green: 0.07, blue: 0.11, alpha: 0.92),
+                     fg: fg)
+        }
+    }
+
+    private func drawPill(_ ctx: CGContext, size: CGSize, y: CGFloat, text: String, bg: NSColor, fg: NSColor) {
+        let font = NSFont.monospacedSystemFont(ofSize: 13, weight: .bold)
+        let attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: fg]
+        let attrStr = NSAttributedString(string: text, attributes: attrs)
+        let tSize = attrStr.size()
+        let pw = min(size.width - 24, tSize.width + 28)
+        let ph: CGFloat = 28
+        let rect = CGRect(x: (size.width - pw) / 2, y: y, width: pw, height: ph)
+        ctx.saveGState()
+        let path = CGPath(roundedRect: rect, cornerWidth: 6, cornerHeight: 6, transform: nil)
+        ctx.addPath(path)
+        ctx.setFillColor(bg.cgColor)
+        ctx.fillPath()
+        ctx.addPath(path)
+        ctx.setStrokeColor(fg.withAlphaComponent(0.7).cgColor)
+        ctx.setLineWidth(1.5)
+        ctx.strokePath()
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: true)
+        attrStr.draw(at: CGPoint(x: rect.midX - tSize.width / 2, y: rect.midY - tSize.height / 2))
+        NSGraphicsContext.restoreGraphicsState()
+        ctx.restoreGState()
     }
 }
 

@@ -11,6 +11,9 @@ let package = Package(
         .executable(name: "ManicMinerApp", targets: ["ManicMinerApp"]),
         .executable(name: "manic-miner-trace", targets: ["ManicMinerTrace"])
     ],
+    dependencies: [
+        .package(url: "https://github.com/Redbreva/BBCGameKit.git", from: "1.0.1"),
+    ],
     targets: [
         .target(
             name: "ManicMinerCore",
@@ -19,11 +22,15 @@ let package = Package(
         ),
         .executableTarget(
             name: "ManicMinerApp",
-            dependencies: ["ManicMinerCore"],
+            dependencies: [
+                "ManicMinerCore",
+                .product(name: "BBCController", package: "BBCGameKit"),
+            ],
             path: "Sources/ManicMinerApp",
             linkerSettings: [
                 .linkedFramework("AppKit"),
-                .linkedFramework("AVFoundation")
+                .linkedFramework("AVFoundation"),
+                .linkedFramework("GameController")
             ]
         ),
         .executableTarget(
