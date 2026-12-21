@@ -1,30 +1,24 @@
 ---
 title: Manic Miner
-subtitle: macOS Native Edition, version 2.1
-cover: ../02_spectrum_central.png
-cover_alt: Central Cavern, ZX Spectrum picture
+subtitle: macOS Native Edition — Version 2.1
+cover: ../03_hires_central.png
+cover_alt: Central Cavern in Hi-Res mode
 palette: 6B5300 A88400 FFF5CC
 ---
 
-A native macOS recreation of Matthew Smith’s 1983 ZX Spectrum platform game Manic Miner, built in Swift with AppKit and AVFoundation — zero external dependencies, and nothing is downloaded.
+A native macOS recreation of Matthew Smith’s 1983 ZX Spectrum platform game **Manic Miner**, built in Swift with AppKit and AVFoundation — zero external dependencies, and nothing is downloaded.
 
-You guide Miner Willy through the twenty caverns of a lost mine, collecting the flashing items before your air runs out, then making for the portal past guardians, poisonous plants, crumbling floors and conveyor belts. Play with the Spectrum’s own picture and beeper, or switch at any time to a Hi-Res picture with drawn art and softer, modern sounds.
-
-NOTE: The game runs on the original's own data. The caverns, the guardians and the tunes come from the Spectrum game's memory image.
+Guide Miner Willy through the twenty caverns of a lost mine, collecting every flashing item before your air runs out and making for the portal past guardians, poisonous plants, crumbling floors, and conveyor belts. Play in **Hi-Res** with drawn art and softer modern sounds, or switch at any time (**F12**) to the authentic **1983 ZX Spectrum** picture and beeper.
 
 # Background
 
 ## The Original Game
 
-Manic Miner was written by Matthew Smith and published by Bug-Byte in 1983, then by his own company, Software Projects. It was one of the best-known Spectrum games, famous for its in-game music, its odd cavern names and its toilets with legs. A sequel, Jet Set Willy, followed in 1984.
+*Manic Miner* was written by **Matthew Smith** and published by **Bug-Byte** in 1983, then by his own company, **Software Projects**. It became one of the most iconic ZX Spectrum games, celebrated for its in-game music, surreal cavern names, and pixel-perfect platforming. A sequel, *Jet Set Willy*, followed in 1984.
 
 ## This Edition
 
-This version was first written in Python and then in Rust, with the original game's data and the help of a disassembly of it by William Humphreys and Simon Brattel. Those versions are on the GitHub page as release 1.0.
-
-Version 2.0 is a native Mac app in Swift. It was checked against the 1.0 Rust version by running both from the same scripts and comparing logs of the game, every drawing call, every picture and every sound: they are identical.
-
-Some features were added that were not in the original: the Hi-Res picture and sounds, the function keys and their strip of buttons, cavern selection, a speed setting and a retry key.
+This macOS Native Edition runs directly on the original game’s cavern layouts, guardians, and tunes, reconstructed with the help of the disassembly by William Humphreys and Simon Brattel. On top of the authentic 1983 experience, it adds **Hi-Res drawn artwork** (with Willy’s smooth eight-step stride and softer modern audio), a **12-key BBC-style function-key strip**, quick cavern selection (**F5** / **F6**), adjustable speed (**F8**), and a life-free retry key (**F9**).
 
 \pagebreak
 
@@ -35,134 +29,81 @@ Some features were added that were not in the original: the Hi-Res picture and s
 | ![Central Cavern in Hi-Res](../03_hires_central.png) | ![The Kong Beast, in the demo](../04_hires_kong_demo.png) | ![The Final Barrier](../05_hires_final_barrier.png) |
 | ![Skylab Landing Bay](../06_hires_skylab.png) | ![Solar Power Generator](../07_hires_solar.png) | ![Game over](../09_hires_game_over.png) |
 
-# Getting Started
+# How to Play
 
-## Installing
+The title screen plays the title tune on its piano keyboard and scrolls a message along the bottom. Press **Enter** or **Space** to start a game. If you wait, the demo plays through each cavern; any key other than a function key returns to the title screen.
 
-1. Download **Manic-Miner-v2.1-macOS-arm64.dmg** (or the .zip) from the GitHub Releases page. The app needs a Mac with Apple silicon and macOS 14 or later.
-2. Open the .dmg and drag **Manic Miner** onto Applications.
-3. The app is signed but not notarised by Apple. The first time, right-click **Manic Miner** and choose **Open**, then confirm. If macOS still refuses, open **System Settings › Privacy & Security** and click **Open Anyway**.
-
-## The Title Screen
-
-The title screen plays the title tune on its piano keyboard, then scrolls a message along the bottom. Press **Enter** or **Space** to start a game. If you wait, the demo plays, showing each cavern in turn; any key other than a function key brings you back.
-
-The game starts in Hi-Res. Press **F12** to change to the Spectrum picture at any time.
-
-## The High Score
-
-Your best score is shown under each cavern. It lasts until you quit the app.
-
-# Playing
-
-## The Screen
-
-The cavern fills most of the picture, with its name underneath. Below that is the air bar, which shrinks as you use up your air, then the high score and your score. The little Willies at the bottom are your spare lives.
-
-Under the picture is a strip of twelve red function keys. Each shows what it does and its current setting, and clicking it does the same as pressing its key.
-
-## Moving
-
-Walk with **←** and **→**, and jump with **Space** or **↑**. Hold a direction as you jump to jump that way; once you are in the air you cannot steer. On the Spectrum the left keys were **Q E T U O** and the right keys **W R Y I P**, and any key on the bottom row jumped, and those work here too (except **P**, which pauses).
-
-Willy can drop off a ledge safely if it is not too high. A long fall kills him.
-
-## Items and the Portal
-
-Each cavern has a few items that flash. Walk into one to collect it, for 100 points. When the last item has gone, the portal starts flashing; walk into it to finish the cavern. The air you have left is then counted down and added to your score.
-
-## Air
-
-The air bar goes down all the time. If it runs out, you lose a life. In Solar Power Generator the sun's beam drains your air much faster wherever it touches you.
+- **Goal:** Walk into every flashing item in a cavern (**100 points** each). When the last item is collected, the portal starts flashing — reach it to clear the cavern and add your remaining air to your score.
+- **Air:** The air bar drains continuously; running out costs a life. In *Solar Power Generator*, the sun’s beam drains your air much faster whenever it touches you.
+- **Lives & Extra Lives:** Start with **2 spare lives** and earn an extra life every **10,000 points**. Clear all 20 caverns (ending with *The Final Barrier*) to see Willy’s reward, then loop from the first cavern with your score intact.
+- **Moving:** Walk with **←** and **→** and jump with **Space** or **↑**. Hold a direction as you jump to leap that way — once airborne you cannot steer. Dropping too far kills Willy.
 
 ## Hazards
 
-- **Guardians** move along a fixed path, side to side or up and down. Touching one costs a life.
-- **Poisonous plants and spiky things**, which stay put, also cost a life.
-- **Crumbling floors** fall away a little each moment you stand on them.
-- **Conveyor belts** carry Willy along. He cannot walk against one, but he can jump off it.
+- **Guardians** patrol fixed paths; touching one costs a life.
+- **Poisonous plants and spikes** stay put and are fatal on contact.
+- **Crumbling floors** collapse a little each moment you stand on them — keep walking!
+- **Conveyor belts** pull Willy along; jump to escape them.
 - **Switches** in the Kong Beast caverns open a wall and drop the Kong through the floor.
-- **Eugene** in Eugene's Lair comes down to guard the portal once the items are gone.
-- **Skylabs** fall from the top of Skylab Landing Bay and break up when they land.
+- **Eugene** descends to guard the portal in *Eugene’s Lair* once the items are gone.
+- **Skylabs** drop from the ceiling in *Skylab Landing Bay* and shatter on impact.
 
-## Lives
+## Quick Tips
 
-You start with two spare lives. You lose one when Willy touches a guardian or a nasty, falls too far or runs out of air, and the cavern starts again. You win an extra life every 10,000 points. When the last life has gone, a boot comes down and the game is over.
+- Watch a guardian complete one or two cycles before moving — every path is completely deterministic.
+- Plan the order you collect items before leaping; air is tight in later caverns.
+- Use **F9** to restart a tricky cavern without losing a life while practising.
 
-## Winning
+# The Screen & Function Keys
 
-Finish all twenty caverns, ending with The Final Barrier, and see what Willy gets as a reward. Then the game goes round again from the first cavern, with your score still going.
+The cavern fills most of the picture, with its name, shrinking **air bar**, high score, current score, and spare Willies underneath. Below the picture sits a strip of **twelve red function keys** showing what each does and its current setting; clicking any key does the same as pressing it.
 
-## Pause
+## Function Keys
 
-Press **A**, **S**, **D**, **F**, **G** or **P** (or **F2**) to pause. Press a pause key again, or a move or jump key, to carry on.
+| Key | What It Does |
+|---|---|
+| F1 | Start a game from the title screen; return to title during play |
+| F2 | Pause or resume |
+| F3 | In-game music on / off |
+| F4 | All sound on / off |
+| F5 | Previous cavern (starts a game if needed) |
+| F6 | Next cavern (starts a game if needed) |
+| F7 | Cheat mode on / off |
+| F8 | Game speed: 1.0×, 1.2×, or 0.8× |
+| F9 | Restart current cavern with no life lost |
+| F10 | Full screen on / off |
+| F11 | Start the demo |
+| F12 | Spectrum or Hi-Res picture and sounds |
 
-\pagebreak
+On a Mac keyboard you may need to hold **fn** for function keys (or macOS may reserve **F11**); clicking the strip’s buttons always works.
 
-# Controls
+# Controls & Game Controllers
 
-## The Keyboard
+*Manic Miner* is played on the keyboard (or by clicking the function-key strip). Letters and digits follow their classic ZX Spectrum layout.
 
 | Action | Keys |
 |---|---|
 | Walk left | **←**, **Q**, **E**, **T**, **U**, **O**, **5** |
 | Walk right | **→**, **W**, **R**, **Y**, **I**, **8** |
-| Jump | **Space**, **↑**, **Shift**, **Z** to **M**, **0**, **7** |
-| Pause | **A**, **S**, **D**, **F**, **G**, **P** |
-| Music on or off | **H**, **J**, **K**, **L** |
-| Back to the title screen | **Esc** or **Shift+Space** |
+| Jump | **Space**, **↑**, **Shift**, **Z**–**M**, **0**, **7** |
+| Pause | **A**, **S**, **D**, **F**, **G**, **P** (or **F2**) |
+| Music on / off | **H**, **J**, **K**, **L** |
+| Back to title screen | **Esc** or **Shift+Space** |
 | Start a game | **Enter** or **Space** on the title screen |
 
-Letters and digits go by their place on the keyboard, as on the Spectrum.
+## The Original Cheat Code
 
-## The Function Keys
+Type **6031769** during a game (or press **F7**). Then hold **6** and press any combination of **1**–**5** (binary values `1`, `2`, `4`, `8`, `16`) to warp to that cavern (counting *Central Cavern* as 0; e.g. **6+1+3** jumps to *Processing Plant*). With the cheat on, finishing *The Final Barrier* skips the ending.
 
-| Key | What it does |
-|---|---|
-| F1 | On the title screen, starts a game; during a game, goes back to the title screen |
-| F2 | Pauses or carries on |
-| F3 | In-game music on or off |
-| F4 | All sound on or off |
-| F5 | The previous cavern (starts a game if needed) |
-| F6 | The next cavern (starts a game if needed) |
-| F7 | The cheat on or off |
-| F8 | Game speed: 1.0×, 1.2× or 0.8× |
-| F9 | Starts the cavern again, with no life lost |
-| F10 | Full screen on or off |
-| F11 | Starts the demo |
-| F12 | Spectrum or Hi-Res picture and sounds |
+# Display, Audio & Saves
 
-On a Mac keyboard you may need to hold **fn** for the function keys, and macOS may use some of them itself (for example, **F11** can show the desktop). The strip's buttons always work.
+- **Spectrum vs. Hi-Res (F12):** Press **F12** at any time — even mid-cavern — to switch between the authentic **256 × 192 ZX Spectrum** display with coloured border and beeper audio, and the **Hi-Res** drawn caverns, smooth eight-step Willy animation, and softer modern sounds.
+- **Speed (F8):** Cycle between normal (**1.0×**), fast (**1.2×**), and slow (**0.8×**).
+- **Window & Full Screen:** Drag the window to any size (the aspect ratio is locked), or press **F10**, **⌃⌘F**, or the green button for full screen.
+- **High Score:** Your best score is shown beneath each cavern and kept for the current session.
 
-## The Window
+# Credits
 
-Drag the window to any size: the picture keeps its shape, with a border to fill any space. **F10**, **Ctrl+Cmd+F** or the green button in the title bar change to full screen and back.
-
-\pagebreak
-
-# Extras
-
-## Spectrum or Hi-Res
-
-**F12** switches between the two at any time, even in the middle of a cavern. The Spectrum picture is the original's 256 by 192 screen and its coloured border, with the beeper's sounds. Hi-Res redraws the caverns, Willy, the guardians and the title screen with detailed art, and uses softer, modern sounds for jumping and falling. In Hi-Res, Willy walks with a smooth eight-step stride, stands still when he stops, and turns to face you as he changes direction.
-
-## Choosing a Cavern
-
-**F5** and **F6** move to the previous or next cavern straight away, starting a game first if you are on the title screen. **F9** starts the cavern you are in again without losing a life, which is handy for practising a hard one.
-
-## Speed
-
-**F8** changes the game speed from normal (1.0×) to fast (1.2×), to slow (0.8×), and back to normal.
-
-## The Cheat
-
-The original's cheat is here too. Type **6031769** during a game (or press **F7**). Then hold **6** and press one or more of **1** to **5** to jump to another cavern. The keys add up: **1** is 1, **2** is 2, **3** is 4, **4** is 8 and **5** is 16, and the total picks the cavern, counting Central Cavern as 0. For example, **6** with **1** and **3** (1 + 4 = 5) goes to the sixth cavern, Processing Plant.
-
-With the cheat on, finishing The Final Barrier does not show the ending.
-
-# Tips
-
-- Watch a guardian go back and forth once or twice before you move: every one follows the same path every time.
-- In each cavern, work out the order for the items before you start. Air is short.
-- Crumbling floors give you a moment. Keep walking and you will usually get across.
-- If a cavern goes wrong, **F9** starts it again without losing a life.
+- **Original game:** *Manic Miner* (1983) by **Matthew Smith**, published by **Bug-Byte** / **Software Projects**.
+- **Reference / Disassembly:** Disassembly by **William Humphreys** and **Simon Brattel**.
+- **macOS Edition:** Native Swift, AppKit, and AVFoundation build with zero external dependencies.
