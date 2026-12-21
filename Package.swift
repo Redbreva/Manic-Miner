@@ -12,7 +12,7 @@ let package = Package(
         .executable(name: "manic-miner-trace", targets: ["ManicMinerTrace"])
     ],
     dependencies: [
-        .package(url: "https://github.com/Redbreva/BBCGameKit.git", from: "1.0.1"),
+        .package(url: "https://github.com/Redbreva/BBCGameKit.git", from: "1.1.1"),
     ],
     targets: [
         .target(
