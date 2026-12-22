@@ -104,7 +104,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let audio = MixerAudio()
     let painter = CGPainter()
     let controllerMonitor = BBCControllerMonitor()
-    lazy var controllerSession = BBCControllerSession(monitor: controllerMonitor, allowedModes: [.keys, .joystick])
+    lazy var controllerSession = BBCControllerSession(monitor: controllerMonitor, allowedModes: [.keys, .joystick],
+                                                      selectsControllerOnConnect: true)
     private var prevPadStart = false
     private var prevPadPause = false
     private var displayLink: CADisplayLink?
@@ -221,9 +222,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         click = nil
 
         controllerMonitor.refreshController()
-        if controllerMonitor.hasController && controllerSession.mode == .keys {
-            controllerSession.selectMode(.joystick)
-        }
         let ctrlTick = controllerSession.tick(
             dt: Double(dt),
             isPlaying: game.state == .playing,
