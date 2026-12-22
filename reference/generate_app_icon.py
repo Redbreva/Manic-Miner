@@ -1,244 +1,76 @@
 #!/usr/bin/env python3
-"""Generates a 1024x1024 macOS AppIcon featuring the full-res video-extracted Miner Willy."""
+"""Draws the Manic Miner app icon: Willy (willy_icon_cutout.png) on a thin brick ledge in a cavern, with faint
+Central Cavern details behind him.
 
+    python3 reference/generate_app_icon.py
+
+Writes assets/AppIcon.png and assets/AppIcon.icns. Needs Pillow, numpy, scipy, sips, iconutil and the shared
+~/Developer/BBCGameKit/Tools/reframe_icon.swift, which puts the picture in the standard icon shape.
+"""
+import subprocess,tempfile
 from pathlib import Path
 import numpy as np
-from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
+from PIL import Image,ImageDraw,ImageFilter
 from scipy import ndimage
-
-MAT_PATH = Path("/tmp/willy_matted/WILLY-R-0.png")
-RAW_PATH = Path("/tmp/willy_raw/WILLY-R-0.png")
-ICON_PNG = Path("/Users/mark/Documents/Programming Projects/Games/Manic Miner/assets/AppIcon.png")
-QA_PNG = Path("/tmp/willy_qa/icon_dock_qa.png")
-
-SIZE = 1024
-MARGIN = 64
-INNER = SIZE - MARGIN * 2  # 896
-RADIUS = 200
-
-
-def clean_hero_willy() -> tuple[Image.Image, tuple[int, int]]:
-    """Clean full-res WILLY-R-0 cutout and detect the bright headlamp lens center."""
-    mat_arr = np.array(Image.open(MAT_PATH).convert("RGBA"), dtype=np.float32)
-    raw_rgb = np.array(Image.open(RAW_PATH).convert("RGB"), dtype=np.float32)
-    mat_arr[:, :, :3] = raw_rgb
-
-    # Strip soft edge halo
-    a = mat_arr[:, :, 3]
-    mat_arr[a < 28, 3] = 0.0
-    semi = (mat_arr[:, :, 3] >= 28) & (mat_arr[:, :, 3] < 224)
-    if semi.any():
-        t = (mat_arr[semi, 3] - 28.0) / (224.0 - 28.0)
-        mat_arr[semi, 3] = np.clip(t * 224.0, 0.0, 255.0)
-        mat_arr[semi, :3] = np.clip(mat_arr[semi, :3] * (0.90 + 0.10 * t[:, None]), 0.0, 255.0)
-
-    mask = mat_arr[:, :, 3] >= 28
-    lbl, n = ndimage.label(mask)
-    if n > 1:
-        counts = np.bincount(lbl.ravel())
-        counts[0] = 0
-        best = int(np.argmax(counts))
-        mat_arr[lbl != best, 3] = 0
-
-    ys, xs = np.where(mat_arr[:, :, 3] > 24)
-    crop = np.clip(mat_arr[ys.min() : ys.max() + 1, xs.min() : xs.max() + 1], 0, 255).astype(np.uint8)
-
-    # Studio brightness/contrast/color lift so Dock icon pops crisply
-    rgb_im = Image.fromarray(crop[:, :, :3], mode="RGB")
-    rgb_im = ImageEnhance.Brightness(rgb_im).enhance(1.22)
-    rgb_im = ImageEnhance.Contrast(rgb_im).enhance(1.12)
-    rgb_im = ImageEnhance.Color(rgb_im).enhance(1.15)
-    crop[:, :, :3] = np.array(rgb_im, dtype=np.uint8)
-    crop[crop[:, :, 3] == 0, :3] = 0
-
-    # Locate glowing headlamp bulb in upper-right helmet band (top 22%, right 40%)
-    ch, cw = crop.shape[:2]
-    band_a = crop[: int(ch * 0.22), int(cw * 0.45) :, 3] > 180
-    lum = crop[: int(ch * 0.22), int(cw * 0.45) :, :3].mean(axis=2)
-    lum = np.where(band_a, lum, 0.0)
-    ly, lx = np.unravel_index(np.argmax(lum), lum.shape)
-    lamp_xy = (int(lx + cw * 0.45), int(ly))
-    return Image.fromarray(crop, mode="RGBA"), lamp_xy
-
-
-def draw_cavern_backdrop() -> Image.Image:
-    """Rich deep-indigo cavern sky with radial subtle glow behind Willy."""
-    yy, xx = np.mgrid[0:SIZE, 0:SIZE].astype(np.float32)
-    cx, cy = 480.0, 520.0
-    dist = np.sqrt((xx - cx) ** 2 + (yy - cy) ** 2) / 520.0
-    rad = np.clip(1.0 - dist, 0.0, 1.0) ** 1.7
-
-    r = 10.0 + 24.0 * rad
-    g = 15.0 + 34.0 * rad
-    b = 31.0 + 52.0 * rad
-    arr = np.stack([r, g, b, np.full_like(r, 255.0)], axis=2)
-    return Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), mode="RGBA")
-
-
-def draw_headlamp_beam(lamp_pos: tuple[int, int]) -> Image.Image:
-    """Volumetric warm-cyan/white conical beam radiating from Willy's helmet lamp."""
-    yy, xx = np.mgrid[0:SIZE, 0:SIZE].astype(np.float32)
-    lx, ly = float(lamp_pos[0]), float(lamp_pos[1])
-    dx = xx - lx
-    dy = yy - ly
-
-    # Aim slightly upward-right (+5 deg) widening into top-right cavern air
-    ang = np.arctan2(dy, dx)
-    target_ang = np.deg2rad(-4.5)
-    ang_diff = np.abs(ang - target_ang)
-    half_cone = np.deg2rad(16.5)
-
-    in_front = dx >= -6.0
-    cone = np.clip(1.0 - (ang_diff / half_cone) ** 1.6, 0.0, 1.0)
-    cone = np.where(in_front, cone ** 1.4, 0.0)
-
-    r_dist = np.sqrt(dx ** 2 + dy ** 2)
-    falloff = np.exp(-r_dist / 390.0) * (1.0 - np.exp(-r_dist / 12.0) * 0.1)
-    core = np.clip(1.0 - (r_dist / 58.0), 0.0, 1.0) ** 2.0
-
-    alpha = np.clip(cone * falloff * 145.0 + core * 185.0, 0.0, 235.0)
-    rr = np.clip(210.0 + 45.0 * core, 0, 255)
-    gg = np.clip(236.0 + 19.0 * core, 0, 255)
-    bb = np.clip(252.0 + 3.0 * core, 0, 255)
-    beam = np.stack([rr, gg, bb, alpha], axis=2).astype(np.uint8)
-    return Image.fromarray(beam, mode="RGBA").filter(ImageFilter.GaussianBlur(radius=3.5))
-
-
-def draw_spectrum_stripes(canvas: Image.Image) -> None:
-    """45-degree ZX Spectrum rainbow ribbon in the top-right corner."""
-    overlay = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
-    dr = ImageDraw.Draw(overlay)
-    colors = [
-        (236, 28, 36, 255),   # Red
-        (246, 210, 28, 255),  # Yellow
-        (36, 198, 58, 255),   # Green
-        (28, 202, 245, 255),  # Cyan
-    ]
-    y_top = MARGIN - 8
-    y_bot = 212
-    dy = y_bot - y_top
-    start_x = 636
-    stripe_w = 50
-    step_x = 58
-    for i, col in enumerate(colors):
-        bx = start_x + i * step_x
-        poly = [
-            (bx + dy, y_top),
-            (bx + dy + stripe_w, y_top),
-            (bx + stripe_w, y_bot),
-            (bx, y_bot),
-        ]
-        dr.polygon(poly, fill=col)
-    canvas.alpha_composite(overlay)
-
-
-def draw_brick_floor(canvas: Image.Image, top_y: int) -> None:
-    """Beveled red Central Cavern brickwork across the bottom of the squircle."""
-    floor = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
-    dr = ImageDraw.Draw(floor)
-    mortar = (28, 6, 6, 255)
-    dr.rectangle([0, top_y, SIZE, SIZE], fill=mortar)
-
-    brick_h = 74
-    brick_w = 132
-    gap = 6
-    for row in range(3):
-        y0 = top_y + gap + row * (brick_h + gap)
-        y1 = y0 + brick_h
-        offset = (brick_w // 2) if (row % 2 == 1) else 0
-        for col in range(-1, SIZE // brick_w + 2):
-            x0 = col * (brick_w + gap) - offset
-            x1 = x0 + brick_w
-            dr.rectangle([x0, y0, x1, y1], fill=(198, 24, 24, 255))
-            # Crisp top highlight & bottom shadow bevel
-            dr.rectangle([x0, y0, x1, y0 + 7], fill=(248, 72, 68, 255))
-            dr.rectangle([x0, y0, x0 + 6, y1], fill=(228, 48, 44, 255))
-            dr.rectangle([x0, y1 - 8, x1, y1], fill=(118, 12, 12, 255))
-    canvas.alpha_composite(floor)
-
-
-def make_squircle_masks() -> tuple[Image.Image, Image.Image]:
-    """4x supersampled anti-aliased squircle interior mask + crisp slate outer border."""
-    ss = 4
-    w = SIZE * ss
-    m_fill = Image.new("L", (w, w), 0)
-    dr_f = ImageDraw.Draw(m_fill)
-    dr_f.rounded_rectangle(
-        [MARGIN * ss, MARGIN * ss, (SIZE - MARGIN) * ss - 1, (SIZE - MARGIN) * ss - 1],
-        radius=RADIUS * ss,
-        fill=255,
-    )
-    mask_down = m_fill.resize((SIZE, SIZE), Image.Resampling.LANCZOS)
-
-    # Subtle outer slate border ring matching macOS Manic Miner icon silhouette
-    border_ss = Image.new("RGBA", (w, w), (0, 0, 0, 0))
-    dr_b = ImageDraw.Draw(border_ss)
-    dr_b.rounded_rectangle(
-        [MARGIN * ss, MARGIN * ss, (SIZE - MARGIN) * ss - 1, (SIZE - MARGIN) * ss - 1],
-        radius=RADIUS * ss,
-        outline=(64, 72, 98, 255),
-        width=9 * ss,
-    )
-    border_down = border_ss.resize((SIZE, SIZE), Image.Resampling.LANCZOS)
-    return mask_down, border_down
-
-
-def main() -> None:
-    willy, lamp_local = clean_hero_willy()
-    target_h = 682
-    scale = target_h / willy.height
-    nw = int(round(willy.width * scale))
-    willy_scaled = willy.resize((nw, target_h), Image.Resampling.LANCZOS)
-
-    floor_top_y = 808
-    # Position Willy centered around x=470 so stride + headlamp beam fill squircle cleanly
-    px = int(round(470 - nw * 0.50))
-    py = floor_top_y - target_h + 6  # plant boots firmly onto brick top edge
-
-    lamp_world = (px + int(round(lamp_local[0] * scale)), py + int(round(lamp_local[1] * scale)))
-
-    comp = draw_cavern_backdrop()
-    comp.alpha_composite(draw_headlamp_beam(lamp_world))
-    draw_spectrum_stripes(comp)
-    draw_brick_floor(comp, floor_top_y)
-
-    # Subtle grounded contact shadow beneath both boots
-    shadow = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
-    sdr = ImageDraw.Draw(shadow)
-    sdr.ellipse([px + 20, floor_top_y - 10, px + nw - 14, floor_top_y + 18], fill=(0, 0, 0, 155))
-    shadow = shadow.filter(ImageFilter.GaussianBlur(radius=9))
-    comp.alpha_composite(shadow)
-
-    comp.alpha_composite(willy_scaled, (px, py))
-
-    # Clip to supersampled macOS squircle and overlay crisp rim
-    sq_mask, rim = make_squircle_masks()
-    final_icon = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
-    final_icon.paste(comp, (0, 0), mask=sq_mask)
-    final_icon.alpha_composite(rim)
-
-    final_icon.save(ICON_PNG, format="PNG")
-    print(f"Saved {SIZE}x{SIZE} AppIcon -> {ICON_PNG}")
-
-    # Build multi-size Dock QA sheet on dark & light macOS Dock panels
-    QA_PNG.parent.mkdir(parents=True, exist_ok=True)
-    qa = Image.new("RGB", (980, 560), (26, 28, 34))
-    qdr = ImageDraw.Draw(qa)
-    qdr.text((20, 14), "Manic Miner AppIcon QA (512, 128, 64, 32 on Dark & Light Dock)", fill=(255, 240, 150))
-
-    sizes = [256, 128, 64, 32]
-    for row, bg in enumerate([(24, 26, 32), (228, 232, 238)]):
-        y0 = 48 + row * 256
-        panel = Image.new("RGBA", (940, 236), (*bg, 255))
-        x_cur = 24
-        for sz in sizes:
-            thumb = final_icon.resize((sz, sz), Image.Resampling.LANCZOS)
-            panel.alpha_composite(thumb, (x_cur, (236 - sz) // 2))
-            x_cur += sz + 44
-        qa.paste(panel.convert("RGB"), (20, y0))
-    qa.save(QA_PNG)
-    print(f"Saved Dock QA sheet -> {QA_PNG}")
-
-
-if __name__ == "__main__":
-    main()
+HERE=Path(__file__).resolve().parent;ASSETS=HERE.parent/'assets';N=1024
+yy,xx=np.mgrid[0:N,0:N].astype(float);rng=np.random.default_rng(1983)
+def cloud(seed,ks=(4,8,16,32,64)):
+    r=np.random.default_rng(seed);o=np.zeros((N,N))
+    for k in ks:o+=np.asarray(Image.fromarray(r.random((k+1,k+1)).astype('float32')).resize((N,N),Image.BICUBIC))/k**.7
+    return (o-o.min())/(o.max()-o.min())
+def shade(im,mask,col,seed,amt=.5,rim=(0,0,0),up=False):
+    """A rock layer: textured colour with a soft lit edge."""
+    m=np.asarray(mask,float)/255;t=cloud(seed)[...,None];h=ndimage.gaussian_filter(m,7);gx=ndimage.sobel(h,1);gy=ndimage.sobel(h,0)
+    l=np.clip((-gx*.5+gy*(1 if up else .6))*2.2,0,1)[...,None]
+    c=np.array(col)*(1-amt/2+amt*t)+np.array(rim)*l;im[:]=im*(1-m[...,None])+c*m[...,None]
+def spikes(top,seed,n,lo,hi,base,wid):
+    r=np.random.default_rng(seed);S=2;im=Image.new('L',(N*S,N*S),0);d=ImageDraw.Draw(im)
+    edge=[base+(14*np.sin(x/57+seed)+9*np.sin(x/23+2*seed)) for x in range(0,N+8,8)]
+    pts=[(x*8*S,(e if top else N-e)*S) for x,e in enumerate(edge)];d.polygon([(0,0 if top else N*S)]+pts+[(N*S,0 if top else N*S)],fill=255)
+    for i in range(n):
+        x=60+(i+r.uniform(.1,.9))*(N-120)/n;h=r.uniform(lo,hi);w=r.uniform(*wid);L=[];R=[]
+        for t in np.linspace(0,1,14):
+            ww=w*(1-t)**1.6+1.5;y=base-14+t*h;y=y if top else N-y;L.append(((x-ww)*S,y*S));R.append(((x+ww+3*np.sin(t*5))*S,y*S))
+        d.polygon(L+R[::-1],fill=255)
+    return im.resize((N,N),Image.LANCZOS)
+FLOOR=812
+rad=np.clip(1-np.hypot(xx-560,yy-440)/620,0,1)[...,None]**1.3
+im=np.array((24,30,62.))*(1-rad)+np.array((78,102,164.))*rad;im*=(.86+.28*cloud(3))[...,None]
+shade(im,spikes(True,4,9,60,190,175,(16,34)),(50,62,112),11,.5,(46,58,90));shade(im,spikes(False,6,7,40,130,215,(22,46)),(46,56,104),12,.5,(46,58,90),True)
+shade(im,spikes(True,8,7,70,150,132,(18,36)),(30,37,74),13,.6,(44,54,86));shade(im,spikes(False,9,6,30,100,165,(26,50)),(28,34,68),14,.6,(40,50,80),True)
+cv=Image.fromarray(np.clip(im,0,255).astype('uint8')).convert('RGBA')
+def ledge(d,x0,x1,y,h,bw,c,dim=1.0,drip=0,seed=1):
+    r=np.random.default_rng(seed);k=lambda *q:tuple(int(v*dim) for v in q)+(255,);d.rectangle((x0,y,x1,y+h),fill=k(44,8,10));x=x0-bw*.4
+    if drip:
+        for i in range(int((x1-x0)/16)):
+            q=x0+i*16+r.uniform(0,8);l=r.uniform(4,drip);d.polygon([(q-9,y+h-2),(q+9,y+h-2),(q+r.uniform(-3,3),y+h+l)],fill=k(120,14,18))
+    while x<x1:
+        a,b=max(x0,x+3),min(x1,x+bw-3)
+        if b>a:
+            d.rectangle((a,y+3,b,y+h-3),fill=k(*c));b2=max(2,h//9);d.rectangle((a,y+3,b,y+3+b2),fill=k(252,96,84));d.rectangle((a,y+h-3-b2,b,y+h-3),fill=k(122,14,16))
+        x+=bw
+S=2;ov=Image.new('RGBA',(N*S,N*S));big=ImageDraw.Draw(ov)
+# the Central Cavern beyond: ledges, a key, a spiky plant and the portal
+ledge(big,100*S,300*S,330*S,22*S,58*S,(150,34,46),.72,26,2);ledge(big,664*S,930*S,410*S,22*S,58*S,(150,34,46),.72,26,3);ledge(big,100*S,262*S,590*S,22*S,58*S,(150,34,46),.72,26,4)
+k=(214,132,206,255);x,y=842,352;big.ellipse([(x-20)*S,(y-20)*S,(x+20)*S,(y+20)*S],outline=k,width=9*S);big.line([((x-16)*S,(y+14)*S),((x-62)*S,(y+44)*S)],fill=k,width=9*S);big.line([((x-46)*S,(y+34)*S),((x-38)*S,(y+48)*S)],fill=k,width=8*S);big.line([((x-58)*S,(y+42)*S),((x-50)*S,(y+56)*S)],fill=k,width=8*S)
+for px,py,q in ((196,328,1),(174,588,.85)):
+    for a in np.linspace(-1.45,1.45,11): l=(54 if abs(a)<.9 else 40)*q;big.line([(px*S,py*S),((px+np.sin(a)*l)*S,(py-np.cos(a)*l)*S)],fill=(58,150,84,255),width=int(7*q*S))
+big.rectangle([742*S,(FLOOR-150)*S,892*S,FLOOR*S],fill=(150,138,70,255));big.rectangle([756*S,(FLOOR-136)*S,878*S,(FLOOR-12)*S],fill=(40,36,40,255))
+for i in range(1,5): big.rectangle([(756+i*24.4-4)*S,(FLOOR-136)*S,(756+i*24.4+4)*S,(FLOOR-12)*S],fill=(176,162,84,255));big.rectangle([756*S,(FLOOR-136+i*24.8-4)*S,878*S,(FLOOR-136+i*24.8+4)*S],fill=(176,162,84,255))
+o=ov.resize((N,N),Image.LANCZOS).filter(ImageFilter.GaussianBlur(1.2));al=np.asarray(o.getchannel('A'),float)*.72;o.putalpha(Image.fromarray(al.astype('uint8')));cv.alpha_composite(o)
+W=Image.open(HERE/'willy_icon_cutout.png');h=640;W=W.resize((round(W.width*h/W.height),h),Image.LANCZOS)
+px=306;py=FLOOR-h+5
+lx,ly=px+W.width*.60,py+h*.050
+dx,dy=xx-lx,yy-ly;an=np.arctan2(dy,dx);cone=np.clip(1-(np.abs(an-.04)/.30)**1.7,0,1)*(dx>-4);r=np.hypot(dx,dy);b=np.clip(cone**1.3*np.exp(-r/430)*150+np.clip(1-r/60,0,1)**2*120,0,215)
+beam=Image.fromarray(np.dstack([np.full_like(b,255),np.full_like(b,240),np.full_like(b,200),b]).astype('uint8'),'RGBA').filter(ImageFilter.GaussianBlur(3));cv.alpha_composite(beam)
+g=Image.new('RGBA',(N*S,N*S));d=ImageDraw.Draw(g)
+ledge(d,0,N*S,FLOOR*S,42*S,112*S,(208,32,32),1,34,5)
+sh=Image.new('RGBA',(N,N));ImageDraw.Draw(sh).ellipse((px+4,FLOOR-9,px+W.width-10,FLOOR+17),fill=(0,0,0,170))
+cv.alpha_composite(g.resize((N,N),Image.LANCZOS));cv.alpha_composite(sh.filter(ImageFilter.GaussianBlur(8)));cv.alpha_composite(W,(px,py))
+with tempfile.TemporaryDirectory() as t:
+    t=Path(t);cv.convert('RGB').crop((100,100,924,924)).save(t/'art.png');png=ASSETS/'AppIcon.png'
+    subprocess.run(['swift',str(Path.home()/'Developer/BBCGameKit/Tools/reframe_icon.swift'),str(t/'art.png'),str(png)],check=True)
+    (t/'AppIcon.iconset').mkdir()
+    for s in (16,32,128,256,512):
+        for k,x in ((1,''),(2,'@2x')): subprocess.run(['sips','-s','format','png','-z',str(s*k),str(s*k),str(png),'--out',str(t/f'AppIcon.iconset/icon_{s}x{s}{x}.png')],check=True,stdout=subprocess.DEVNULL)
+    subprocess.run(['iconutil','-c','icns',str(t/'AppIcon.iconset'),'-o',str(ASSETS/'AppIcon.icns')],check=True)
