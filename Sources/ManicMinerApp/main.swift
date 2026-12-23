@@ -7,6 +7,7 @@
 //                                                  window and save the last frame at twice the size
 
 import AppKit
+import BBCAppShell
 import BBCController
 import GameController
 import ManicMinerCore
@@ -126,19 +127,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         buildMenu()
-        let size = NSSize(width: CGFloat(totalWidth * 3), height: CGFloat(totalHeight * 3) + CGFloat(stripHeight))
-        window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .closable, .miniaturizable, .resizable],
-                          backing: .buffered, defer: false)
-        window.title = "Manic Miner"
-        window.collectionBehavior = [.fullScreenPrimary]
-        window.contentMinSize = NSSize(width: CGFloat(totalWidth), height: CGFloat(totalHeight) + CGFloat(stripHeight))
-        window.backgroundColor = .black
-        window.colorSpace = .sRGB
-        window.delegate = self
-        window.acceptsMouseMovedEvents = true
-        window.center()
+        // The collection's standard frame: a 1024 x 768 picture over the 64-high key strip
+        window = BBCAppShell.makeWindow(BBCWindowConfig(title: "Manic Miner"), delegate: self)
 
-        view = GameView(frame: NSRect(origin: .zero, size: size))
+        view = GameView(frame: NSRect(origin: .zero, size: window.contentLayoutRect.size))
         view.app = self
         view.autoresizingMask = [.width, .height]
         window.contentView = view
@@ -206,6 +198,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     @objc func tick(_ link: CADisplayLink) { view.needsDisplay = true }
 
+    /// The size the picture and key strip are laid out at: the shape of the standard 1024 x 832 frame,
+    /// with the strip 54 high. Everything, the key labels too, is then scaled to the window.
+    private static let design = CGSize(width: 864, height: 702)
+
+    /// Where the design sits in a view of `size`: its scale and top left corner, with black bars round it.
+    private static func fit(_ size: CGSize) -> (scale: CGFloat, x: CGFloat, y: CGFloat) {
+        let s = max(min(size.width / design.width, size.height / design.height), 0.05)
+        return (s, (size.width - design.width * s) / 2, (size.height - design.height * s) / 2)
+    }
+
     /// One frame: the input since the last one, the game, and the drawing.
     func drawFrame(_ ctx: CGContext, _ size: CGSize) {
         let now = CACurrentMediaTime()
@@ -216,8 +218,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         fr.presses = presses
         fr.keysDown = keysDown
         fr.shift = shift
-        fr.hover = hover
-        fr.click = click
+        let f = Self.fit(size)
+        func toDesign(_ p: Pos2) -> Pos2 { Pos2((p.x - Float(f.x)) / Float(f.scale), (p.y - Float(f.y)) / Float(f.scale)) }
+        fr.hover = hover.map(toDesign)
+        fr.click = click.map(toDesign)
         presses = []
         click = nil
 
@@ -261,9 +265,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             prevPadPause = false
         }
 
+        ctx.setFillColor(.black)
+        ctx.fill(CGRect(origin: .zero, size: size))
+        ctx.saveGState()
+        ctx.translateBy(x: f.x, y: f.y)
+        ctx.scaleBy(x: f.scale, y: f.scale)
+        ctx.clip(to: CGRect(origin: .zero, size: Self.design))
         painter.ctx = ctx
-        screen.frame(fr, painter, FRect(min: Pos2(0, 0), max: Pos2(Float(size.width), Float(size.height))), dt)
+        screen.frame(fr, painter, FRect(min: Pos2(0, 0), max: Pos2(Float(Self.design.width), Float(Self.design.height))), dt)
         painter.ctx = nil
+        ctx.restoreGState()
 
         drawControllerOverlays(ctx, size: size)
     }

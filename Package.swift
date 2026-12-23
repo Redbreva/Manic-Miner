@@ -24,6 +24,7 @@ let package = Package(
             name: "ManicMinerApp",
             dependencies: [
                 "ManicMinerCore",
+                .product(name: "BBCAppShell", package: "BBCGameKit"),
                 .product(name: "BBCController", package: "BBCGameKit"),
             ],
             path: "Sources/ManicMinerApp",
