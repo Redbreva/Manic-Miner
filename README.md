@@ -1,4 +1,4 @@
-# Manic Miner (macOS Native Edition) — v2.1
+# Manic Miner (macOS Native Edition) — v2.2
 
 A Mac version of **Matthew Smith's *Manic Miner***, the 1983 ZX Spectrum game, built in Swift with **AppKit** and **AVFoundation**. It uses no third-party code and downloads nothing.
 
@@ -28,13 +28,21 @@ The game runs on the original's own data: the caverns, guardians and tunes come 
 
 | Release | What | Files |
 |---|---|---|
-| **v2.1** | Animated Hi-Res Willy (this code) | `Manic-Miner-v2.1-macOS-arm64.dmg` / `.zip` |
+| **v2.2** | Controller support and a new icon (this code) | `Manic-Miner-v2.2-macOS-arm64.dmg` / `.zip` |
+| **v2.1** | Animated Hi-Res Willy | `Manic-Miner-v2.1-macOS-arm64.dmg` / `.zip` |
 | **v2.0** | First native Swift app | `Manic-Miner-v2.0-macOS-arm64.dmg` / `.zip` |
 | **v1.0** | The earlier Python and Rust versions, for Mac | `Manic-Miner-v1.0-Python-macOS-arm64.zip`, `Manic-Miner-v1.0-Rust-macOS-arm64.zip` |
 
 Both are on the [Releases](../../releases) page. The app needs a Mac with Apple silicon and macOS 14 or later. It is ad hoc signed, not notarised: the first time, right-click **Manic Miner.app** and choose **Open** (or allow it in **System Settings › Privacy & Security**).
 
-## What's New in v2.1
+## What's New in v2.2
+
+- **Controllers**: play with a DualSense or Xbox controller, by USB or Bluetooth. The game uses it as soon as it connects, and the keyboard still works.
+- **Losing the controller pauses the game**, and a message says when it has reconnected.
+- **Low-battery warning** for the controller.
+- **A Game menu**, and a **new app icon** with more of the cavern in it.
+
+## What Was New in v2.1
 
 - **Animated Hi-Res Miner Willy**: an 8-frame walking stride, locked step for step to his movement, a standing pose when he stops, and a turn to face the front when he changes direction. The Spectrum picture is unchanged.
 - **New app icon** with the new Hi-Res Willy.
@@ -59,6 +67,7 @@ Every key and controller button is listed in [`CONTROLS.md`](CONTROLS.md).
 
 - **Move**: `←` `→`, or the Spectrum keys `Q` `E` `T` `U` `O` (left) and `W` `R` `Y` `I` (right) · **Jump**: `Space`, `↑`, `Shift`, `Z`–`M`, `0` or `7`
 - **Game**: `Enter` start · `A`–`G` or `P` pause · `H`–`L` music on or off · `Esc` (or `Shift+Space`) back to the title screen
+- **Controllers (Xbox / PlayStation)**: left stick or D-pad walk · `A` / `Cross` jump and start · `Menu` / `Options` pause
 - **Function keys** (`F1`–`F12`, or click the red strip under the picture): start / title · pause · music · sound · previous cavern · next cavern · cheat · speed · retry cavern · full screen · demo · Spectrum / Hi-Res
 
 On a Mac keyboard you may need to hold `fn` for the function keys, and macOS may use some of them itself; the strip's buttons always work.
@@ -74,7 +83,7 @@ It is built from `docs/guide/Manic_Miner_UserGuide.md` by `python3 docs/guide/bu
 ```bash
 ./run_tests.sh          # the proof tests (about 20 seconds)
 ./bundle_app.sh         # ~/Developer/Builds/Manic-Miner/Manic Miner.app
-./package_release.sh 2.1
+./package_release.sh 2.2
 ```
 
 Everything builds outside iCloud Drive, in `~/Developer/Builds/Manic-Miner` (`MANIC_MINER_BUILD_DIR` to change it). `docs/make_gallery.sh` renders the gallery pictures with the app's `--snapshot` option.

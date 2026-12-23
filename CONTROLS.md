@@ -27,6 +27,18 @@ Hold a direction while you jump to jump that way. `P` is a right key on the Spec
 | Start a game | `Enter` or `Space` |
 | Watch the demo | wait, or `F11` |
 
+## Xbox and PlayStation Controllers
+
+The game uses a controller as soon as it connects. The keyboard still works.
+
+| Action | Xbox | PlayStation |
+|---|---|---|
+| Walk left and right | Left stick or D-pad | Left stick or D-pad |
+| Jump, start a game, carry on after a pause | `A`, `X`, `RB` or `RT` | `Cross`, `Square`, `R1` or `R2` |
+| Pause or carry on | `Menu` | `Options` |
+
+If the controller disconnects during a game, the game pauses. Press `Space` to carry on with the keyboard, or reconnect the controller first.
+
 ## Function Keys
 
 Every function key also has a button on the red strip under the picture. Each button shows its current setting.

@@ -1,6 +1,6 @@
 ---
 title: Manic Miner
-subtitle: macOS Native Edition — Version 2.1
+subtitle: macOS Native Edition — Version 2.2
 cover: ../03_hires_central.png
 cover_alt: Central Cavern in Hi-Res mode
 palette: 6B5300 A88400 FFF5CC
@@ -79,7 +79,7 @@ On a Mac keyboard you may need to hold **fn** for function keys (or macOS may re
 
 # Controls & Game Controllers
 
-*Manic Miner* is played on the keyboard (or by clicking the function-key strip). Letters and digits follow their classic ZX Spectrum layout.
+*Manic Miner* is played on the keyboard, with a game controller, or by clicking the function-key strip. Letters and digits follow their classic ZX Spectrum layout.
 
 | Action | Keys |
 |---|---|
@@ -90,6 +90,16 @@ On a Mac keyboard you may need to hold **fn** for function keys (or macOS may re
 | Music on / off | **H**, **J**, **K**, **L** |
 | Back to title screen | **Esc** or **Shift+Space** |
 | Start a game | **Enter** or **Space** on the title screen |
+
+## Xbox and PlayStation Controllers
+
+Connect a DualSense or Xbox controller by Bluetooth or USB before or during play; the game uses it as soon as it connects, and the keyboard still works. If the controller disconnects mid-game, the game pauses; press **Space** to carry on with the keyboard, or reconnect the controller first. A message warns you when its battery is low.
+
+| Control | Does |
+|---|---|
+| Left stick or D-pad | Walk left and right |
+| A / Cross, X / Square, RB / R1 or RT / R2 | Jump, start a game, or carry on after a pause |
+| Menu / Options | Pause or resume |
 
 ## The Original Cheat Code
 
@@ -106,4 +116,4 @@ Type **6031769** during a game (or press **F7**). Then hold **6** and press any 
 
 - **Original game:** *Manic Miner* (1983) by **Matthew Smith**, published by **Bug-Byte** / **Software Projects**.
 - **Reference / Disassembly:** Disassembly by **William Humphreys** and **Simon Brattel**.
-- **macOS Edition:** Native Swift, AppKit, and AVFoundation build with zero external dependencies.
+- **macOS Edition:** Native Swift, AppKit, AVFoundation, and GameController build with zero external dependencies.
