@@ -120,7 +120,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     var mouseIsDown = false
 
     init(data: GameData) {
-        game = ManicMinerGame(data: data, hiresMode: true, assetsDir: Resources.assets, soundOutput: audio)
+        // Classic the first time the game is run, then the display last chosen
+        game = ManicMinerGame(data: data, hiresMode: UserDefaults.standard.bool(forKey: "hiresMode"), assetsDir: Resources.assets, soundOutput: audio)
         screen = GameScreen(game: game)
         super.init()
     }
@@ -200,7 +201,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     /// The size the picture and key strip are laid out at: the shape of the standard 1024 x 832 frame,
     /// with the strip 54 high. Everything, the key labels too, is then scaled to the window.
-    private static let design = CGSize(width: 864, height: 702)
+    static let design = CGSize(width: 864, height: 702)
 
     /// Where the design sits in a view of `size`: its scale and top left corner, with black bars round it.
     private static func fit(_ size: CGSize) -> (scale: CGFloat, x: CGFloat, y: CGFloat) {
@@ -272,9 +273,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         ctx.scaleBy(x: f.scale, y: f.scale)
         ctx.clip(to: CGRect(origin: .zero, size: Self.design))
         painter.ctx = ctx
+        let wasHires = game.hiresMode
         screen.frame(fr, painter, FRect(min: Pos2(0, 0), max: Pos2(Float(Self.design.width), Float(Self.design.height))), dt)
         painter.ctx = nil
         ctx.restoreGState()
+        if game.hiresMode != wasHires { UserDefaults.standard.set(game.hiresMode, forKey: "hiresMode") }
 
         drawControllerOverlays(ctx, size: size)
     }
@@ -344,7 +347,9 @@ enum Snapshot {
         let scale: CGFloat = 2
         var ctx: CGContext?
         for n in 0 ..< frames {
-            let (fr, win, dt) = player.input(frame: n, game: game)
+            var (fr, win, dt) = player.input(frame: n, game: game)
+            // The picture saved is the last frame, in the shape of the app's window
+            if n == frames - 1 { win = FRect(min: Pos2(0, 0), max: Pos2(Float(AppDelegate.design.width), Float(AppDelegate.design.height))) }
             let w = Int(CGFloat(win.width) * scale), h = Int(CGFloat(win.height) * scale)
             if ctx?.width != w || ctx?.height != h {
                 ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,

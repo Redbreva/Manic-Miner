@@ -1,6 +1,6 @@
 ---
 title: Manic Miner
-subtitle: macOS Native Edition — Version 2.2
+subtitle: macOS Native Edition — Version 2.3
 cover: ../03_hires_central.png
 cover_alt: Central Cavern in Hi-Res mode
 palette: 6B5300 A88400 FFF5CC
@@ -107,7 +107,7 @@ Type **6031769** during a game (or press **F7**). Then hold **6** and press any 
 
 # Display, Audio & Saves
 
-- **Spectrum vs. Hi-Res (F12):** Press **F12** at any time — even mid-cavern — to switch between the authentic **256 × 192 ZX Spectrum** display with coloured border and beeper audio, and the **Hi-Res** drawn caverns, smooth eight-step Willy animation, and softer modern sounds.
+- **Spectrum vs. Hi-Res (F12):** Press **F12** at any time — even mid-cavern — to switch between the authentic **256 × 192 ZX Spectrum** display with coloured border and beeper audio, and the **Hi-Res** drawn caverns, smooth eight-step Willy animation, and softer modern sounds. The first time you play, the game starts in the Spectrum picture; after that it starts in whichever you used last.
 - **Speed (F8):** Cycle between normal (**1.0×**), fast (**1.2×**), and slow (**0.8×**).
 - **Window & Full Screen:** Drag the window to any size (the aspect ratio is locked), or press **F10**, **⌃⌘F**, or the green button for full screen.
 - **High Score:** Your best score is shown beneath each cavern and kept for the current session.
