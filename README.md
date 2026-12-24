@@ -1,4 +1,4 @@
-# Manic Miner (macOS Native Edition) — v2.3
+# Manic Miner (macOS Native Edition) — v2.4
 
 A Mac version of **Matthew Smith's *Manic Miner***, the 1983 ZX Spectrum game, built in Swift with **AppKit** and **AVFoundation**. It uses no third-party code and downloads nothing.
 
@@ -28,7 +28,8 @@ The game runs on the original's own data: the caverns, guardians and tunes come 
 
 | Release | What | Files |
 |---|---|---|
-| **v2.3** | Standard window and a remembered display (this code) | `Manic-Miner-v2.3-macOS-arm64.dmg` / `.zip` |
+| **v2.4** | A clean start (this code) | `Manic-Miner-v2.4-macOS-arm64.dmg` / `.zip` |
+| **v2.3** | Standard window and a remembered display | `Manic-Miner-v2.3-macOS-arm64.dmg` / `.zip` |
 | **v2.2** | Controller support and a new icon | `Manic-Miner-v2.2-macOS-arm64.dmg` / `.zip` |
 | **v2.1** | Animated Hi-Res Willy | `Manic-Miner-v2.1-macOS-arm64.dmg` / `.zip` |
 | **v2.0** | First native Swift app | `Manic-Miner-v2.0-macOS-arm64.dmg` / `.zip` |
@@ -36,7 +37,11 @@ The game runs on the original's own data: the caverns, guardians and tunes come 
 
 Both are on the [Releases](../../releases) page. The app needs a Mac with Apple silicon and macOS 14 or later. It is ad hoc signed, not notarised: the first time, right-click **Manic Miner.app** and choose **Open** (or allow it in **System Settings › Privacy & Security**).
 
-## What's New in v2.3
+## What's New in v2.4
+
+- **A clean start**: the key or button that starts a game no longer also makes Willy jump.
+
+## What Was New in v2.3
 
 - **The window matches the other games in the series**: it opens at the same size, larger on a big screen, keeps its shape and stops shrinking at 640 × 520.
 - **The game remembers your display**: it now starts in the Spectrum picture the first time (it always started in Hi-Res), then in whichever you last chose with `F12`.
@@ -93,7 +98,7 @@ It is built from `docs/guide/Manic_Miner_UserGuide.md` by `python3 docs/guide/bu
 ```bash
 ./run_tests.sh          # the proof tests (about 20 seconds)
 ./bundle_app.sh         # ~/Developer/Builds/Manic-Miner/Manic Miner.app
-./package_release.sh 2.3
+./package_release.sh 2.4
 ```
 
 Everything builds outside iCloud Drive, in `~/Developer/Builds/Manic-Miner` (`MANIC_MINER_BUILD_DIR` to change it). `docs/make_gallery.sh` renders the gallery pictures with the app's `--snapshot` option.

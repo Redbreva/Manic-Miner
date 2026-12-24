@@ -109,6 +109,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                                                       selectsControllerOnConnect: true)
     private var prevPadStart = false
     private var prevPadPause = false
+    /// The Space, Return or button that started the game must be let go before Willy jumps.
+    private var startHeld = false
     private var displayLink: CADisplayLink?
     private var lastTime: CFTimeInterval = 0
 
@@ -266,6 +268,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             prevPadPause = false
         }
 
+        if startHeld, fr.keysDown.isDisjoint(with: ["Space", "Enter"]) { startHeld = false }
+        if startHeld { fr.keysDown.subtract(["Space", "Enter"]) }
+        let onTitle = game.state == .titleTune || game.state == .titleBanner
+
         ctx.setFillColor(.black)
         ctx.fill(CGRect(origin: .zero, size: size))
         ctx.saveGState()
@@ -277,6 +283,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         screen.frame(fr, painter, FRect(min: Pos2(0, 0), max: Pos2(Float(Self.design.width), Float(Self.design.height))), dt)
         painter.ctx = nil
         ctx.restoreGState()
+        if onTitle, game.state == .playing { startHeld = true }
         if game.hiresMode != wasHires { UserDefaults.standard.set(game.hiresMode, forKey: "hiresMode") }
 
         drawControllerOverlays(ctx, size: size)

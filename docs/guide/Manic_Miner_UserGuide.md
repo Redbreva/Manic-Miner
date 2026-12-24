@@ -1,6 +1,6 @@
 ---
 title: Manic Miner
-subtitle: macOS Native Edition — Version 2.3
+subtitle: macOS Native Edition — Version 2.4
 cover: ../03_hires_central.png
 cover_alt: Central Cavern in Hi-Res mode
 palette: 6B5300 A88400 FFF5CC
