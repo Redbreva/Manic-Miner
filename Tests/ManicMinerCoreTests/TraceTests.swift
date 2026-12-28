@@ -29,6 +29,17 @@ final class TraceTests: XCTestCase {
         XCTAssertEqual(String(fnv1a(try Self.gameData().mem), radix: 16), "b15e29e303217b65")
     }
 
+    /// P was a walk-right key too, and walking ends a pause, so it paused for one frame only.
+    func testPPausesAndCarriesOn() throws {
+        let script = "@5 tap F1\n@40 down P\n@46 up P\n@80 down P\n@86 up P\n"
+        let states = Trace.run(script: script, frames: 120, hires: false, data: try Self.gameData(),
+                               assetsDir: Self.repo.appendingPathComponent("assets"))
+            .filter { $0.hasPrefix("G ") }.map { $0.split(separator: " ")[1] }
+        XCTAssertEqual(states[39], "2", "playing before P")
+        XCTAssertTrue(states[42 ... 78].allSatisfy { $0 == "3" }, "still paused after P is let go")
+        XCTAssertEqual(states[84], "2", "P carries on")
+    }
+
     /// Hi-Res title and demo through all 20 caverns, key strip hovers, a window resize.
     /// Hash updated for video-extracted 8-frame HiRes Willy sprites; line count unchanged.
     func testUI1HiResTitleAndDemo() throws {

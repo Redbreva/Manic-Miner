@@ -6,7 +6,6 @@ export default {
   hiRes: ['hiresMode', 'b:1'],               // the setting that keeps the Hi-Res picture
   home: ['Escape', 'Escape'],                // F11 is the demo
   titlePages: false, rumbles: false, padKey: false, numberKeys: [],
-  pauseKey: ['KeyA', 'a'],
   steady: 'webGame.game.test_set(2, 0)',     // the cavern from its start
   keysSteady: true,
   async play({ js, key, tap, state, check, sleep }) {

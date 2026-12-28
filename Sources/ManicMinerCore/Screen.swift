@@ -41,7 +41,7 @@ public final class GameScreen {
         func down(_ k: String) -> Bool { i.keysDown.contains(k) }
 
         inp.left = down("Left") || down("Q") || down("E") || down("T") || down("U") || down("O") || down("5")
-        inp.right = down("Right") || down("W") || down("R") || down("Y") || down("I") || down("P") || down("8")
+        inp.right = down("Right") || down("W") || down("R") || down("Y") || down("I") || down("8")
         inp.jump = down("Space") || down("Up") || down("Z") || down("X") || down("C") || down("V") || down("B")
             || down("N") || down("M") || down("0") || down("7") || i.shift
         inp.enterOrSpace = down("Enter") || down("Space")
