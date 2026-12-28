@@ -1,6 +1,9 @@
-# Manic Miner (macOS Native Edition) — v2.4
+# Manic Miner (for macOS and the web) — v2.4
 
-A Mac version of **Matthew Smith's *Manic Miner***, the 1983 ZX Spectrum game, built in Swift with **AppKit** and **AVFoundation**. It uses no third-party code and downloads nothing.
+A remake of **Matthew Smith's *Manic Miner***, the 1983 ZX Spectrum game, written in Swift. There are two versions, made from the same source:
+
+- **macOS:** a native Mac app, ready to [download](https://github.com/Redbreva/Manic-Miner/releases/latest). It is built with **AppKit** and **AVFoundation**, uses no third-party code and downloads nothing.
+- **Web:** the same game in a browser, on a Mac, Windows or Linux computer. You build it yourself: see [Web/README.md](Web/README.md).
 
 Guide Miner Willy through 20 caverns. In each one, collect the flashing items before the air runs out, then get to the portal, which only opens once every item has gone. Watch out for the guardians, poisonous plants, crumbling floors and conveyor belts.
 
@@ -117,5 +120,10 @@ Everything builds outside iCloud Drive, in `~/Developer/Builds/Manic-Miner` (`MA
 - [`Sources/ManicMinerTrace/`](Sources/ManicMinerTrace/): `manic-miner-trace`, which prints the proof log
 - [`Tests/`](Tests/): the proof tests and their key scripts, with the v1.0 Rust results pinned
 - [`Original_Source/`](Original_Source/): `ManicMiner.bin`, the original's 64K memory image, and its disassembly
+- [`Web/`](Web/): the web version
 - [`assets/`](assets/): the Hi-Res and Spectrum-size art and the app icon
 - [`docs/`](docs/): the gallery; [`docs/guide/`](docs/guide/): the guide's source (see User Guide).
+
+### The web version
+
+`Web` builds the same game for a web browser, from the same source: see [Web/README.md](Web/README.md). It is not part of the Mac downloads, and the Mac app doesn't need it.
