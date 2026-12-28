@@ -1,4 +1,4 @@
-# Manic Miner (for macOS and the web) — v2.4
+# Manic Miner (for macOS and the web) — v2.5
 
 A remake of **Matthew Smith's *Manic Miner***, the 1983 ZX Spectrum game, written in Swift. There are two versions, made from the same source:
 
@@ -31,7 +31,8 @@ The game runs on the original's own data: the caverns, guardians and tunes come 
 
 | Release | What | Files |
 |---|---|---|
-| **v2.4** | A clean start (this code) | `Manic-Miner-v2.4-macOS-arm64.dmg` / `.zip` |
+| **v2.5** | `P` pauses the game (this code) | `Manic-Miner-v2.5-macOS-arm64.dmg` / `.zip` |
+| **v2.4** | A clean start | `Manic-Miner-v2.4-macOS-arm64.dmg` / `.zip` |
 | **v2.3** | Standard window and a remembered display | `Manic-Miner-v2.3-macOS-arm64.dmg` / `.zip` |
 | **v2.2** | Controller support and a new icon | `Manic-Miner-v2.2-macOS-arm64.dmg` / `.zip` |
 | **v2.1** | Animated Hi-Res Willy | `Manic-Miner-v2.1-macOS-arm64.dmg` / `.zip` |
@@ -40,7 +41,11 @@ The game runs on the original's own data: the caverns, guardians and tunes come 
 
 Both are on the [Releases](../../releases) page. The app needs a Mac with Apple silicon and macOS 14 or later. It is ad hoc signed, not notarised: the first time, right-click **Manic Miner.app** and choose **Open** (or allow it in **System Settings › Privacy & Security**).
 
-## What's New in v2.4
+## What's New in v2.5
+
+- **`P` pauses the game**: it was also a walk-right key, as on the Spectrum, so the pause ended at once.
+
+## What Was New in v2.4
 
 - **A clean start**: the key or button that starts a game no longer also makes Willy jump.
 
@@ -101,7 +106,7 @@ It is built from `docs/guide/Manic_Miner_UserGuide.md` by `python3 docs/guide/bu
 ```bash
 ./run_tests.sh          # the proof tests (about 20 seconds)
 ./bundle_app.sh         # ~/Developer/Builds/Manic-Miner/Manic Miner.app
-./package_release.sh 2.4
+./package_release.sh 2.5
 ```
 
 Everything builds outside iCloud Drive, in `~/Developer/Builds/Manic-Miner` (`MANIC_MINER_BUILD_DIR` to change it). `docs/make_gallery.sh` renders the gallery pictures with the app's `--snapshot` option.

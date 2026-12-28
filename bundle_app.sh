@@ -22,7 +22,7 @@ if [[ ! -x "$BIN_PATH" ]]; then
 fi
 
 APP_NAME="Manic Miner.app"
-VERSION="2.4.0"
+VERSION="2.5.0"
 BUILD_NUM="4"
 
 WORK="$(mktemp -d)"
