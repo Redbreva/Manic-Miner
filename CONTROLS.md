@@ -39,6 +39,8 @@ The game uses a controller as soon as it connects. The keyboard still works.
 
 If the controller disconnects during a game, the game pauses. Press `Space` to carry on with the keyboard, or reconnect the controller first.
 
+The controller rumbles, if it can, when a floor crumbles under you, when you land after a long fall, when the Kong Beast falls and when he lands, when you lose a life and when the boot comes down at the end of the game. It does so only while you play with the controller.
+
 ## Function Keys
 
 Every function key also has a button on the red strip under the picture. Each button shows its current setting.

@@ -1,6 +1,6 @@
 ---
 title: Manic Miner
-subtitle: macOS Native Edition — Version 2.5
+subtitle: macOS Native Edition — Version 2.6
 cover: ../03_hires_central.png
 cover_alt: Central Cavern in Hi-Res mode
 palette: 6B5300 A88400 FFF5CC
@@ -100,6 +100,8 @@ Connect a DualSense or Xbox controller by Bluetooth or USB before or during play
 | Left stick or D-pad | Walk left and right |
 | A / Cross, X / Square, RB / R1 or RT / R2 | Jump, start a game, or carry on after a pause |
 | Menu / Options | Pause or resume |
+
+The controller rumbles, if it can, when a floor crumbles under you, when you land after a long fall, when the Kong Beast falls and when he lands, when you lose a life and when the boot comes down at the end of the game. It does so only while you play with the controller.
 
 ## The Original Cheat Code
 

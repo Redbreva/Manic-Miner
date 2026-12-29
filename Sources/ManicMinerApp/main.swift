@@ -109,6 +109,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                                                       selectsControllerOnConnect: true)
     private var prevPadStart = false
     private var prevPadPause = false
+    /// Whether Willy was last moved by the controller, which rumbles only then.
+    private var onPad = false
     /// The Space, Return or button that started the game must be let go before Willy jumps.
     private var startHeld = false
     private var displayLink: CADisplayLink?
@@ -228,6 +230,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         presses = []
         click = nil
 
+        if !fr.presses.isEmpty { onPad = false }
         controllerMonitor.refreshController()
         let ctrlTick = controllerSession.tick(
             dt: Double(dt),
@@ -244,12 +247,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if let pad = controllerMonitor.extendedGamepad {
             if pad.dpad.left.isPressed || pad.leftThumbstick.xAxis.value < -0.35 {
                 fr.keysDown.insert("Left")
+                onPad = true
             }
             if pad.dpad.right.isPressed || pad.leftThumbstick.xAxis.value > 0.35 {
                 fr.keysDown.insert("Right")
+                onPad = true
             }
             let startNow = pad.buttonA.isPressed || pad.buttonX.isPressed || pad.rightShoulder.isPressed || pad.rightTrigger.value > 0.3
             if startNow {
+                onPad = true
                 fr.keysDown.insert("Space")
                 if !prevPadStart {
                     fr.presses.append("Space")
@@ -283,10 +289,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         screen.frame(fr, painter, FRect(min: Pos2(0, 0), max: Pos2(Float(Self.design.width), Float(Self.design.height))), dt)
         painter.ctx = nil
         ctx.restoreGState()
+        if let jolt = game.takeJolt(), onPad { rumble(jolt) }
         if onTitle, game.state == .playing { startHeld = true }
         if game.hiresMode != wasHires { UserDefaults.standard.set(game.hiresMode, forKey: "hiresMode") }
 
         drawControllerOverlays(ctx, size: size)
+    }
+
+    private func rumble(_ jolt: Jolt) {
+        func play(_ strength: Float, _ sharpness: Float, _ seconds: Double) {
+            controllerMonitor.playRumble(impactIntensity: strength, impactSharpness: 0.8, continuousIntensity: strength * 0.8,
+                                         continuousSharpness: sharpness, duration: seconds, decayTail: true)
+        }
+        switch jolt {
+        case .crumbling: controllerMonitor.playKick(intensity: 0.22, sharpness: 0.3)
+        case .gaveWay: controllerMonitor.playKick(intensity: 0.5, sharpness: 0.4)
+        case .landing(let hard): play(0.4 + 0.3 * hard, 0.4, 0.12)
+        case .kongFalls: play(0.45, 0.2, 1.3)
+        case .kongLands: play(0.9, 0.3, 0.35)
+        case .death: play(0.95, 0.3, 0.45)
+        case .boot: play(1, 0.2, 0.6)
+        }
     }
 
     private func drawControllerOverlays(_ ctx: CGContext, size: CGSize) {

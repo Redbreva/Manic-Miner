@@ -13,6 +13,7 @@ class Player {
                                                       selectsControllerOnConnect: true)
     var prevPadStart = false
     var prevPadPause = false
+    var onPad = false
     var startHeld = false
     var lastTime = 0.0
 

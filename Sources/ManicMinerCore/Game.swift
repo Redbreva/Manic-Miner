@@ -16,6 +16,31 @@ public enum GameState: Int {
     case gameOverBoot, gameOverGlisten
 }
 
+/// Something to be felt through the controller as well as seen. The game only notes these: nothing in it depends on them.
+public enum Jolt: Equatable {
+    /// The floor crumbling under Willy, and the last of it going
+    case crumbling, gaveWay
+    /// Landing after a long fall, 0 for the shortest that counts to 1 for the longest he can survive
+    case landing(Float)
+    case kongFalls, kongLands
+    case death
+    /// The boot coming down at the end of the game
+    case boot
+
+    /// Which is felt when two come at once
+    var rank: Int {
+        switch self {
+        case .crumbling: return 0
+        case .gaveWay: return 1
+        case .landing: return 2
+        case .kongFalls: return 3
+        case .kongLands: return 4
+        case .death: return 5
+        case .boot: return 6
+        }
+    }
+}
+
 public struct InputState {
     public var left = false, right = false, jump = false
     public var enterOrSpace = false
@@ -137,6 +162,7 @@ public final class ManicMinerGame {
     public internal(set) var speedMult: Float = 1.0
     public internal(set) var hiresMode: Bool
     public var fullscreen = false
+    private var jolt: Jolt?
 
     private var prevMusicToggle = false
     private var prevPauseToggle = false
@@ -150,6 +176,18 @@ public final class ManicMinerGame {
         titleTune = data.titleScreenTune()
         self.hiresMode = hiresMode
         enterTitleScreen()
+    }
+
+    // MARK: Rumble
+
+    private func feel(_ new: Jolt) {
+        if new.rank >= (jolt?.rank ?? 0) { jolt = new }
+    }
+
+    /// The strongest since this was last asked, if there was one.
+    public func takeJolt() -> Jolt? {
+        defer { jolt = nil }
+        return jolt
     }
 
     // MARK: Screens
@@ -551,6 +589,7 @@ public final class ManicMinerGame {
                 startNextCavern()
             } else {
                 state = .dying
+                feel(.death)
                 seqCounter = 71
                 seqTimer = 0
             }
@@ -624,6 +663,7 @@ public final class ManicMinerGame {
                 let rightNasty = emptyAttr[belowRight] == nasty1 || emptyAttr[belowRight] == nasty2
                 if !rightNasty && (emptyAttr[belowRight] != bgAttr || emptyAttr[belowLeft] != bgAttr) {
                     if airborne >= 12 { return true }
+                    if airborne >= 8 { feel(.landing(Float(airborne - 8) / 3)) }
                     airborne = 0
                     return handleGroundControls(input, belowLeft, belowRight, convAttr)
                 }
@@ -652,7 +692,9 @@ public final class ManicMinerGame {
             emptyScreen[screenOffset(col, baseY + py)] = emptyScreen[screenOffset(col, baseY + py - 1)]
         }
         emptyScreen[screenOffset(col, baseY)] = 0
-        if emptyScreen[screenOffset(col, baseY + 7)] == 0 { emptyAttr[attrOff] = tileAttrs[0] }
+        let gone = emptyScreen[screenOffset(col, baseY + 7)] == 0
+        if gone { emptyAttr[attrOff] = tileAttrs[0] }
+        feel(gone ? .gaveWay : .crumbling)
     }
 
     private func handleGroundControls(_ input: InputState, _ belowLeft: Int, _ belowRight: Int, _ convAttr: UInt8) -> Bool {
@@ -919,6 +961,7 @@ public final class ManicMinerGame {
             flipSwitchVisual(18)
             multiUseCoord = 0
             eugeneOrKongStatus = 1
+            feel(.kongFalls)
             let bg = tileAttrs[0]
             emptyAttr[2 * 32 + 15] = bg
             emptyAttr[2 * 32 + 16] = bg
@@ -935,6 +978,7 @@ public final class ManicMinerGame {
         } else {
             if multiUseCoord == 100 {
                 eugeneOrKongStatus = 2
+                feel(.kongLands)
                 return false
             }
             multiUseCoord = multiUseCoord &+ 4
@@ -1104,6 +1148,7 @@ public final class ManicMinerGame {
             seqCounter += 4
             seqTimer = 0.025
         } else {
+            feel(.boot)
             display.printMessage(10, 6, "Game")
             display.printMessage(18, 6, "Over")
             seqCounter = 0
